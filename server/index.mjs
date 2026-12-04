@@ -9,7 +9,7 @@ import { Store, readJson, readLines, loadRestaurants, validateRestaurants, creat
 
 import { eligible, distanceKm, validRadius } from '../shared/places.mjs'
 import { importInWorker } from './source.mjs'
-import { roomForCode, roomNames } from '../shared/rooms.mjs'
+import { roomsForPlace, placeRooms, roomNames, roomInfo } from '../shared/rooms.mjs'
 import { validateSharing } from '../shared/sharing.mjs'
 import { pageRecords } from '../shared/timeline.mjs'
 import { ConnectionHistory, describeAgent } from './connections.mjs'
@@ -32,7 +32,7 @@ const categoryFile = path.join(root, 'config/source-categories.json')
 // Re-derive each source place's room from the current category settings, so a new room
 // (or a moved code) applies without re-importing the source CSV.
 const sourceCategories = await readJson(categoryFile, {})
-const classifySource = index => ({ ...index, places: index.places.map(r => ({ ...r, room: r.categoryCode ? roomForCode(r.categoryCode, sourceCategories) : r.room })) })
+const classifySource = index => ({ ...index, places: index.places.map(r => { if (!r.categoryCode) return r; const rooms = roomsForPlace(r, sourceCategories); return { ...r, room: rooms[0] || null, rooms } }) })
 sourceIndex = classifySource(sourceIndex)
 sourceLookup = new Map(sourceIndex.places.map(p => [p.sourceId, p]))
 const saved = await readJson(path.join(dataDir, 'settings.json'), {})
@@ -49,7 +49,7 @@ const rooms = Object.fromEntries(ROOM_IDS.map(key => {
   return [key, {
     selectedIds: Array.isArray(previous.selectedIds) ? candidates.filter(r => previous.selectedIds.includes(r.id)).map(r => r.id) : candidates.map(r => r.id),
     radiusKm: validRadius(previous.radiusKm) ? previous.radiusKm : 1,
-    randomMode: previous.randomMode === 'all' ? 'all' : 'visible',
+    randomMode: ['all', 'visible'].includes(previous.randomMode) ? previous.randomMode : (roomInfo(key).defaultMode || 'visible'),
     angle: Number.isFinite(previous.angle) ? previous.angle : 0,
     completedWheel: previous.completedWheel || null,
     spin: previous.activeSpin || null,
@@ -73,7 +73,8 @@ const catalogView = () => restaurants.map(r => ({ ...r, sourceMissing: !!(r.sour
 function pool(key) {
   const room = rooms[key], all = room.randomMode === 'all', catalog = catalogView()
   const rows = catalog.filter(r => r.room === key && (all || room.selectedIds.includes(r.id)) && eligible(r, room.radiusKm, all))
-  if (all) { const registered = new Set(catalog.map(r => r.sourceId).filter(Boolean)); rows.push(...sourceIndex.places.filter(r => r.room === key && !registered.has(r.sourceId) && eligible(r, room.radiusKm, true))) }
+  // A place registered in another room can still join this room's full random draw.
+  if (all) { const registered = new Set(catalog.filter(r => r.room === key).map(r => r.sourceId).filter(Boolean)); rows.push(...sourceIndex.places.filter(r => placeRooms(r).includes(key) && !registered.has(r.sourceId) && eligible(r, room.radiusKm, true))) }
   return rows
 }
 function sample(rows, count = 12) {
@@ -166,7 +167,7 @@ server.on('request', async (req, res) => {
       const catalog=catalogView(),linked=new Map(catalog.filter(r=>r.sourceId).map(r=>[r.sourceId,r]))
       let rows=sourceIndex.places.map(r=>linked.has(r.sourceId)?{...r,...linked.get(r.sourceId),registered:true}:{...r,registered:false})
       rows.push(...catalog.filter(r=>!r.sourceId||!sourceLookup.has(r.sourceId)).map(r=>({...r,registered:true})))
-      rows=rows.filter(r=>(room==='all'||r.room===room)&&(distanceKm(r)===null||distanceKm(r)<=radius)&&(!query||[r.name,r.address,r.category].some(v=>String(v||'').toLowerCase().includes(query))))
+      rows=rows.filter(r=>(room==='all'||r.room===room||placeRooms(r).includes(room))&&(distanceKm(r)===null||distanceKm(r)<=radius)&&(!query||[r.name,r.address,r.category].some(v=>String(v||'').toLowerCase().includes(query))))
       const visibility=url.searchParams.get('visibility'),category=url.searchParams.get('category')
       if(category)rows=rows.filter(r=>r.category===category)
       if(visibility==='visible')rows=rows.filter(r=>r.registered&&!r.excluded)

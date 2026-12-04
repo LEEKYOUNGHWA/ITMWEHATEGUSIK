@@ -1,5 +1,8 @@
 <script setup>
-import { ROOM_IDS, ROOMS } from '../shared/rooms.mjs'
+import { ROOM_IDS, ROOMS, placeRooms } from '../shared/rooms.mjs'
+// Registered rows keep their saved room; an unregistered place joins the filtered or current room when it belongs there.
+const targetRoom=r=>r.registered?r.room:[roomFilter.value,props.room].find(id=>id&&id!=='all'&&placeRooms(r).includes(id))||r.room||props.room||'lunch'
+const badgeRooms=r=>r.registered?[r.room]:placeRooms(r)
 import { ref, watch, onBeforeUnmount } from 'vue'
 const props=defineProps({version:Number,saving:Boolean,connected:Boolean,sourceStatus:Object,room:String})
 const emit=defineEmits(['save','edit','reload'])
@@ -18,7 +21,7 @@ watch(()=>props.version,load,{immediate:true})
 watch(()=>props.sourceStatus?.busy,(busy,previous)=>{if(previous&&!busy)load()})
 function toggle(r,event){
   const enabled=event.target.checked;event.target.checked=!!r.registered&&!r.excluded
-  const restaurant={...r,room:r.room||props.room||'lunch',excluded:!enabled}
+  const restaurant={...r,room:targetRoom(r),excluded:!enabled}
   emit('save',{action:'upsert',version:props.version,restaurant})
 }
 onBeforeUnmount(()=>{clearTimeout(timer);controller?.abort()})
@@ -42,8 +45,8 @@ onBeforeUnmount(()=>{clearTimeout(timer);controller?.abort()})
     <div class="source-list">
       <article v-for="r in result.rows" :key="r.id" class="source-row">
         <label class="exposure-check"><input type="checkbox" :checked="!!r.registered&&!r.excluded" :disabled="saving||!connected" @change="toggle(r,$event)"><span>노출</span></label>
-        <div class="catalog-row-info"><b>{{r.name}}</b><span v-if="r.room" class="room-badge" :class="r.room">{{ROOMS[r.room]?.icon}} {{ROOMS[r.room]?.short}}</span><small>{{r.category}} · {{r.distanceKm==null?'좌표 등록 필요':Math.round(r.distanceKm*1000)+'m'}}<br>{{r.address}}<template v-if="r.sourceMissing"><br>최신 원본에서 미확인 · 추첨 제외</template><template v-if="r.exclusionReason"><br>미노출 사유: {{r.exclusionReason}}</template></small></div>
-        <button :disabled="saving||!connected" @click="emit('edit',{...r,room:r.room||props.room||'lunch'})">수정</button>
+        <div class="catalog-row-info"><b>{{r.name}}</b><span v-for="id in badgeRooms(r)" :key="id" class="room-badge" :class="id">{{ROOMS[id]?.icon}} {{ROOMS[id]?.short}}</span><small>{{r.category}} · {{r.distanceKm==null?'좌표 등록 필요':Math.round(r.distanceKm*1000)+'m'}}<br>{{r.address}}<template v-if="r.sourceMissing"><br>최신 원본에서 미확인 · 추첨 제외</template><template v-if="r.exclusionReason"><br>미노출 사유: {{r.exclusionReason}}</template></small></div>
+        <button :disabled="saving||!connected" @click="emit('edit',{...r,room:targetRoom(r)})">수정</button>
       </article>
     </div>
     <p v-if="!result.rows.length&&!loading" class="catalog-empty">조건에 맞는 가게가 없습니다.</p>
