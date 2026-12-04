@@ -19,6 +19,8 @@ export const ROOMS = Object.freeze({
   }),
   dinner: Object.freeze({
     id: 'dinner', label: '회식방', short: '회식', icon: '🍻',
+    // Few dinner places are registered by hand, so draw from every matching place by default.
+    defaultMode: 'all',
     eyebrow: { classic: 'DINNER TOGETHER', retro: '★ 회식도 업무의 연장! ★' },
     title: '오늘 회식 어디로 갈까?',
     subtitle: { classic: '고기 굽고 한잔하는 저녁', retro: '1차는 고기, 2차는… 내일 출근 생각하자 🍺' },
@@ -31,7 +33,19 @@ export const DEFAULT_ROOM = 'lunch'
 export const roomInfo = id => ROOMS[id] || ROOMS[DEFAULT_ROOM]
 export const roomNames = () => ROOM_IDS.map(id => ROOMS[id].label).join(', ')
 
-// A source place belongs to the first room whose category list has its code.
-export function roomForCode(code, categories) {
-  return ROOM_IDS.find(id => Array.isArray(categories?.[id]) && categories[id].includes(code)) || null
+// A source place joins every room whose category list has its code, plus rooms whose
+// name keywords match (config "keywords": { room: { include, exclude, skipCodes } }).
+// The first room in ROOM_IDS order stays its primary room for badges and registration.
+export function roomsForPlace(place, categories) {
+  const code = place?.categoryCode, name = String(place?.name || '')
+  return ROOM_IDS.filter(id => {
+    if (Array.isArray(categories?.[id]) && categories[id].includes(code)) return true
+    const rule = categories?.keywords?.[id]
+    if (!rule || rule.skipCodes?.includes(code)) return false
+    return (rule.include || []).some(word => name.includes(word)) && !(rule.exclude || []).some(word => name.includes(word))
+  })
 }
+export function roomForCode(code, categories) {
+  return roomsForPlace({ categoryCode: code }, categories)[0] || null
+}
+export const placeRooms = place => place?.rooms?.length ? place.rooms : place?.room ? [place.room] : []
