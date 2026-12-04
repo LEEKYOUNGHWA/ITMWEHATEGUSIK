@@ -26,7 +26,7 @@ export async function prepareDevelopmentData(root) {
   const catalogFile = path.join(dataDir, 'restaurants.json')
   if (!await exists(catalogFile)) {
     const index = JSON.parse(await readFile(indexFile, 'utf8'))
-    const catalog = ['coffee', 'lunch'].flatMap(room => index.places.filter(row => row.room === room).slice(0, 2))
+    const catalog = ['coffee', 'lunch', 'dinner'].flatMap(room => index.places.filter(row => row.room === room).slice(0, 2))
     await writeNew(catalogFile, catalog)
   }
   return { dataDir, catalogFile }

@@ -9,7 +9,7 @@ const appearances = Object.freeze({
 })
 
 const categories = [
-  ['korean', /한식|국밥|냉면|찌개|백반|비빔밥|족발|보쌈|곰탕|설렁탕|\bkorean\b/],
+  ['korean', /한식|국밥|냉면|찌개|백반|비빔밥|족발|보쌈|곰탕|설렁탕|고기|곱창|막창|삼겹|갈비|\bkorean\b/],
   ['chinese', /중식|중국|중화|짜장|자장|짬뽕|탕수육|마라|\bchinese\b/],
   ['japanese', /일식|일본|초밥|스시|라멘|우동|소바|돈[까가]스|카츠|\bjapanese\b|\bsushi\b/],
   ['western', /양식|서양|경양식|피자|파스타|스테이크|햄버거|버거|이탈리|프랑스|샌드위치|\bwestern\b|\bitalian\b|\bpizza\b/],

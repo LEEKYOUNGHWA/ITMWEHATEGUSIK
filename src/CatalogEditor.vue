@@ -1,4 +1,5 @@
 ﻿<script setup>
+import { ROOM_IDS, ROOMS } from '../shared/rooms.mjs'
 import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import SourceBrowser from './SourceBrowser.vue'
@@ -39,7 +40,7 @@ defineExpose({reset,edit})
     <form v-show="activeTab==='form'" class="catalog-form" id="manual-place-form" role="tabpanel" aria-labelledby="places-form-tab" @submit.prevent="submit">
       <div class="catalog-form-heading"><h2>{{form.id?'가게 수정':'수기 등록'}}</h2><button v-if="form.id" type="button" class="text-button" @click="newForm">새로 등록하기</button></div>
       <div v-if="stale" class="catalog-warning">다른 사람이 목록을 수정했어요. <button type="button" @click="reload">최신 내용 불러오기</button></div>
-      <div class="field-row"><label>등록할 방<select v-model="form.room" :disabled="saving"><option value="coffee">☕ 커피방</option><option value="lunch">🍚 점심방</option></select></label><label>이름 <span>*</span><input v-model="form.name" maxlength="60" required placeholder="카페 또는 식당 이름"></label></div>
+      <div class="field-row"><label>등록할 방<select v-model="form.room" :disabled="saving"><option v-for="id in ROOM_IDS" :key="id" :value="id">{{ROOMS[id].icon}} {{ROOMS[id].label}}</option></select></label><label>이름 <span>*</span><input v-model="form.name" maxlength="60" required placeholder="카페 또는 식당 이름"></label></div>
       <div class="field-row"><label>분류<input v-model="form.category" maxlength="100" placeholder="카페, 한식, 중식…"></label><label>거리 · 영업시간<input v-model="form.hours" maxlength="600" placeholder="도보 5분 · 11:00–21:00"></label></div>
       <label>메뉴 · 설명<textarea v-model="form.description" rows="2" maxlength="600" placeholder="대표 메뉴나 추천 포인트"></textarea></label>
       <label>주소<input v-model="form.address" maxlength="600" placeholder="도로명주소"></label>

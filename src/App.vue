@@ -1,4 +1,5 @@
 <script setup>
+import { roomInfo } from '../shared/rooms.mjs'
 import { ref, computed, provide, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BackgroundMap from './BackgroundMap.vue'
@@ -39,7 +40,7 @@ const { theme } = themeState
 const mapPlaces = useMapPlaces({ state, initialized, isHome, currentRoom, roomState, notify })
 const mapRestaurants = mapPlaces.restaurants
 const { leave } = usePresenceCursor({ connected, state, selfId, send: session.send, sync: session.sync, enabled: () => !isChristmas.value })
-const roomTitle = computed(() => currentRoom.value === 'coffee' ? '커피방' : '점심방')
+const roomTitle = computed(() => roomInfo(currentRoom.value).label)
 
 function chooseView(view) {
   leave()

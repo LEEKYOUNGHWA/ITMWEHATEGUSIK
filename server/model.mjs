@@ -9,7 +9,8 @@ const json = text => JSON.parse(text.replace(/^\uFEFF/, ''))
 export async function readJson(file, fallback) {
   try { return json(await readFile(file, 'utf8')) } catch (e) { if (e.code === 'ENOENT' && fallback !== undefined) return fallback; throw new Error(`${file}: ${e.message}`) }
 }
-export const ROOM_IDS = ['coffee', 'lunch']
+import { ROOM_IDS } from '../shared/rooms.mjs'
+export { ROOM_IDS }
 export async function loadRestaurants(file) { return validateRestaurants(await readJson(file)) }
 export function validateRestaurants(rows) {
   if (!Array.isArray(rows) || rows.length > 10000) throw new Error('restaurants.json: 후보는 10000개 이하의 배열이어야 합니다.')
@@ -18,7 +19,7 @@ export function validateRestaurants(rows) {
     if (!r || typeof r.id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(r.id) || ids.has(r.id) || typeof r.name !== 'string' || !r.name.trim()) throw new Error('후보 ID/이름 오류: ' + (r?.name || r?.id || '?'))
     ids.add(r.id)
     const room = r.room ?? 'lunch'
-    if (!ROOM_IDS.includes(room)) throw new Error(r.name + ': room은 coffee 또는 lunch여야 합니다.')
+    if (!ROOM_IDS.includes(room)) throw new Error(r.name + ': room은 ' + ROOM_IDS.join(', ') + ' 중 하나여야 합니다.')
     const absent = r.lat == null && r.lng == null
     if (!absent && !(typeof r.lat === 'number' && typeof r.lng === 'number' && Number.isFinite(r.lat) && Number.isFinite(r.lng) && Math.abs(r.lat) <= 90 && Math.abs(r.lng) <= 180)) throw new Error(r.name + ': lat/lng를 모두 숫자로 입력하거나 모두 null로 두세요.')
     const clean = { ...r, excluded: r.excluded === true, exclusionReason: String(r.exclusionReason || '').slice(0,200), room, name: r.name.trim().slice(0,60), lat: absent ? null : r.lat, lng: absent ? null : r.lng }

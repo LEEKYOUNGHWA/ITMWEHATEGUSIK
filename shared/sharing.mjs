@@ -1,3 +1,4 @@
+import { roomInfo } from './rooms.mjs'
 export function validateSharing(config = {}) {
   let teamsUrl = '', publicOrigin = ''
   try {
@@ -19,7 +20,7 @@ export function resultLink(origin, id) {
 
 export function resultText(result, link) {
   const r = result.restaurant
-  return [result.room === 'coffee' ? '☕ 커피 추첨 결과' : '🍚 점심 추첨 결과', '',
+  return [`${roomInfo(result.room).icon} ${roomInfo(result.room).short} 추첨 결과`, '',
     [r.name, r.category].filter(Boolean).join(' · '), r.description,
     r.address && `주소: ${r.address}`, r.hours && `영업시간: ${r.hours}`,
     `추첨: ${new Date(result.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}`,

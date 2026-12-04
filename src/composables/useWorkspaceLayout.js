@@ -1,10 +1,9 @@
 import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
 import { readPreference, writePreference } from '../services/browserPreferences.js'
 
-export const ROOM_VIEWS = [
-  { id: 'coffee', label: '커피방', icon: '☕' },
-  { id: 'lunch', label: '점심방', icon: '🍚' }
-]
+import { ROOM_IDS, ROOMS } from '../../shared/rooms.mjs'
+
+export const ROOM_VIEWS = ROOM_IDS.map(id => ({ id, label: ROOMS[id].label, icon: ROOMS[id].icon }))
 
 export function useWorkspaceLayout(route, router) {
   const mobileQuery = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 760px)') : null

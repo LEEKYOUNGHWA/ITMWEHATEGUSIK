@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
 import { resultLink, resultText } from '../shared/sharing.mjs'
+import { roomInfo } from '../shared/rooms.mjs'
 import { loadSharingConfig } from './services/sharingConfig.js'
 import { copyText, openTeams } from './services/shareActions.js'
 const props=defineProps({result:Object,resultId:String,compact:Boolean})
@@ -42,7 +43,7 @@ function recopy(){
       <p class="eyebrow">공유한 추첨 결과</p>
       <p v-if="loading" role="status">결과를 불러오는 중…</p>
       <template v-else-if="savedResult">
-        <p>{{savedResult.room==='coffee'?'☕ 커피방':'🍚 점심방'}} · {{new Date(savedResult.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}}</p>
+        <p>{{roomInfo(savedResult.room).icon}} {{roomInfo(savedResult.room).label}} · {{new Date(savedResult.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}}</p>
         <h1>{{savedResult.restaurant.name}}</h1>
         <p>{{savedResult.restaurant.category}}</p>
         <p>{{savedResult.restaurant.description}}</p>

@@ -9,6 +9,7 @@ import { Store, readJson, readLines, loadRestaurants, validateRestaurants, creat
 
 import { eligible, distanceKm, validRadius } from '../shared/places.mjs'
 import { importInWorker } from './source.mjs'
+import { roomForCode, roomNames } from '../shared/rooms.mjs'
 import { validateSharing } from '../shared/sharing.mjs'
 import { pageRecords } from '../shared/timeline.mjs'
 import { ConnectionHistory, describeAgent } from './connections.mjs'
@@ -28,6 +29,12 @@ let sourceIndex = await readJson(path.join(dataDir, 'source-index.json'), { meta
 let sourceBusy = false
 let sourceLookup = new Map(sourceIndex.places.map(p => [p.sourceId, p]))
 const categoryFile = path.join(root, 'config/source-categories.json')
+// Re-derive each source place's room from the current category settings, so a new room
+// (or a moved code) applies without re-importing the source CSV.
+const sourceCategories = await readJson(categoryFile, {})
+const classifySource = index => ({ ...index, places: index.places.map(r => ({ ...r, room: r.categoryCode ? roomForCode(r.categoryCode, sourceCategories) : r.room })) })
+sourceIndex = classifySource(sourceIndex)
+sourceLookup = new Map(sourceIndex.places.map(p => [p.sourceId, p]))
 const saved = await readJson(path.join(dataDir, 'settings.json'), {})
 const profiles = new IpProfiles(store, await readJson(path.join(dataDir, 'profiles.json'), {}))
 await profiles.persistIds()
@@ -286,7 +293,7 @@ wss.on('connection', (ws, req) => {
         })
       }
       const key = m.room ?? 'lunch'
-      if (!ROOM_IDS.includes(key)) return error(ws, '커피방 또는 점심방을 선택해 주세요.')
+      if (!ROOM_IDS.includes(key)) return error(ws, roomNames() + ' 중 하나를 선택해 주세요.')
       if(m.type==='room-options'){
         return await mutate(async()=>{
           const room=rooms[key]

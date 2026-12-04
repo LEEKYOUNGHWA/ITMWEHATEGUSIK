@@ -6,6 +6,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { fileURLToPath } from 'node:url'
 import { readJson } from './model.mjs'
 import { distanceKm } from '../shared/places.mjs'
+import { roomForCode } from '../shared/rooms.mjs'
 export const SOURCE_URL='https://www.data.go.kr/data/15083033/fileData.do'
 export function parseCsvRecord(s){
   const fields=[];let value='',quoted=false
@@ -37,7 +38,7 @@ export async function importSource(file,categoryFile){
       const sourceId=get('상가업소번호'),name=get('상호명'),branch=get('지점명'),code=get('상권업종소분류코드')
       if(!sourceId||!name||ids.has(sourceId))throw new Error('업소번호/이름 누락 또는 중복: '+sourceId)
       ids.add(sourceId)
-      places.push({id:'source_'+sourceId,sourceId,name:branch&&!name.includes(branch)?name+' '+branch:name,room:categories.coffee.includes(code)?'coffee':categories.lunch.includes(code)?'lunch':null,categoryCode:code,category:get('상권업종소분류명'),address:get('도로명주소'),lat,lng,distanceKm:distance})
+      places.push({id:'source_'+sourceId,sourceId,name:branch&&!name.includes(branch)?name+' '+branch:name,room:roomForCode(code,categories),categoryCode:code,category:get('상권업종소분류명'),address:get('도로명주소'),lat,lng,distanceKm:distance})
     }
     if(pending)throw new Error('마지막 행의 따옴표가 닫히지 않았습니다.')
     if(!rows||!places.length)throw new Error('주변 음식업 데이터가 없습니다. 서울 CSV인지 확인하세요.')

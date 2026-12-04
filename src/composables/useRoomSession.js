@@ -1,5 +1,6 @@
 import { computed, reactive, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { EMOJIS } from '../../shared/emojis.mjs'
+import { ROOM_IDS } from '../../shared/rooms.mjs'
 import { useTimeline } from '../useTimeline.js'
 import { createRoomConnection } from '../services/roomConnection.js'
 import { readCachedProfile, writePreference } from '../services/browserPreferences.js'
@@ -21,7 +22,7 @@ export function createRoomSession({
     emoji: EMOJIS.includes(cached.emoji) ? cached.emoji : EMOJIS[Math.floor(Math.random() * EMOJIS.length)]
   })
   const state = reactive({
-    restaurants: [], catalogVersion: 0, rooms: { coffee: emptyRoom(), lunch: emptyRoom() },
+    restaurants: [], catalogVersion: 0, rooms: Object.fromEntries(ROOM_IDS.map(id => [id, emptyRoom()])),
     history: [], chats: [], people: [], selfProfileId: '', sourceStatus: { ready: false, busy: false }
   })
   const connected = ref(false), initialized = ref(false), hasRooms = ref(false)

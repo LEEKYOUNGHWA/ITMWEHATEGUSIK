@@ -1,4 +1,5 @@
 <script setup>
+import { ROOM_IDS, ROOMS } from '../shared/rooms.mjs'
 import { ref, watch, onBeforeUnmount } from 'vue'
 const props=defineProps({version:Number,saving:Boolean,connected:Boolean,sourceStatus:Object,room:String})
 const emit=defineEmits(['save','edit','reload'])
@@ -31,7 +32,7 @@ onBeforeUnmount(()=>{clearTimeout(timer);controller?.abort()})
     <p v-if="sourceStatus?.development" class="field-help">개발 환경입니다. 초기 [개발샘플] 가게는 가상 데이터이며 운영 목록과 분리되어 있습니다.</p>
     <div class="source-filters">
       <input v-model="query" placeholder="가게 이름 · 주소 · 업종 검색" aria-label="가게 검색">
-      <select v-model="roomFilter" aria-label="가게 방 필터"><option value="all">전체 업종</option><option value="coffee">커피방 업종</option><option value="lunch">점심방 업종</option></select>
+      <select v-model="roomFilter" aria-label="가게 방 필터"><option value="all">전체 업종</option><option v-for="id in ROOM_IDS" :key="id" :value="id">{{ROOMS[id].label}} 업종</option></select>
       <select v-model="category" aria-label="업종 필터"><option value="">모든 세부 업종</option><option v-for="c in result.categories" :key="c">{{c}}</option></select>
       <select v-model="visibility" aria-label="노출 필터"><option value="all">노출 · 미노출 모두</option><option value="visible">노출만</option><option value="hidden">미노출만</option></select>
       <select v-model="radius" aria-label="검색 거리"><option value="all">전체 · 수기 포함</option><option value="2">2km</option><option value="1.5">1.5km</option><option value="1">1km</option><option value="0.5">500m</option></select>
@@ -41,7 +42,7 @@ onBeforeUnmount(()=>{clearTimeout(timer);controller?.abort()})
     <div class="source-list">
       <article v-for="r in result.rows" :key="r.id" class="source-row">
         <label class="exposure-check"><input type="checkbox" :checked="!!r.registered&&!r.excluded" :disabled="saving||!connected" @change="toggle(r,$event)"><span>노출</span></label>
-        <div class="catalog-row-info"><b>{{r.name}}</b><span v-if="r.room" class="room-badge" :class="r.room">{{r.room==='coffee'?'☕ 커피':'🍚 점심'}}</span><small>{{r.category}} · {{r.distanceKm==null?'좌표 등록 필요':Math.round(r.distanceKm*1000)+'m'}}<br>{{r.address}}<template v-if="r.sourceMissing"><br>최신 원본에서 미확인 · 추첨 제외</template><template v-if="r.exclusionReason"><br>미노출 사유: {{r.exclusionReason}}</template></small></div>
+        <div class="catalog-row-info"><b>{{r.name}}</b><span v-if="r.room" class="room-badge" :class="r.room">{{ROOMS[r.room]?.icon}} {{ROOMS[r.room]?.short}}</span><small>{{r.category}} · {{r.distanceKm==null?'좌표 등록 필요':Math.round(r.distanceKm*1000)+'m'}}<br>{{r.address}}<template v-if="r.sourceMissing"><br>최신 원본에서 미확인 · 추첨 제외</template><template v-if="r.exclusionReason"><br>미노출 사유: {{r.exclusionReason}}</template></small></div>
         <button :disabled="saving||!connected" @click="emit('edit',{...r,room:r.room||props.room||'lunch'})">수정</button>
       </article>
     </div>
