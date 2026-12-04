@@ -121,6 +121,9 @@
 .record-room.coffee {
   background:#f6efe6
 }
+.record-room.dinner {
+  background:#fbeee0
+}
 .record-details {
   flex:1;
   min-width:0

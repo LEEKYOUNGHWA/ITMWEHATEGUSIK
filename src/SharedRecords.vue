@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, inject, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import ResultShare from './ResultShare.vue'
+import { roomInfo } from '../shared/rooms.mjs'
 import { shouldSendChat } from './services/chatInput.js'
 
 const props = defineProps({
@@ -59,7 +60,7 @@ async function saveAction() {
 onMounted(() => { resizeComposer(); document.addEventListener('pointerdown', outside); document.addEventListener('keydown', escape) })
 onBeforeUnmount(() => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) })
 const roomHistory = computed(() => props.state.history.filter(record => (record.room || 'lunch') === props.currentRoom))
-const roomName = computed(() => props.currentRoom === 'coffee' ? '커피' : '점심')
+const roomName = computed(() => roomInfo(props.currentRoom).short)
 defineExpose({ historyBox, chatBox })
 const formatTime = at => new Date(at).toLocaleString('ko-KR', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'
@@ -77,9 +78,9 @@ const formatTime = at => new Date(at).toLocaleString('ko-KR', {
         <div v-if="timeline.meta.history.loading" class="timeline-load">이전 기록을 불러오는 중…</div>
         <button v-else-if="timeline.meta.history.error" class="timeline-retry" @click="timeline.retry('history')">{{ timeline.meta.history.error }} 다시 시도</button>
         <button v-else-if="timeline.meta.history.hasMore" class="timeline-retry" @click="timeline.older('history')">이전 기록 더 보기 ↑</button>
-        <div v-if="!roomHistory.length" class="records-empty"><span aria-hidden="true">{{ currentRoom === 'coffee' ? '☕' : '🍚' }}</span><b>{{ timeline.meta.history.hasMore ? '불러온 기록에 ' + roomName + ' 선택이 없어요' : roomName + '방의 첫 선택을 기다려요' }}</b><p>{{ timeline.meta.history.hasMore ? '이전 기록 더 보기로 앞선 선택을 확인하세요.' : roomName + '방에서 함께 고른 가게가 여기에 쌓여요.' }}</p></div>
+        <div v-if="!roomHistory.length" class="records-empty"><span aria-hidden="true">{{ roomInfo(currentRoom).icon }}</span><b>{{ timeline.meta.history.hasMore ? '불러온 기록에 ' + roomName + ' 선택이 없어요' : roomName + '방의 첫 선택을 기다려요' }}</b><p>{{ timeline.meta.history.hasMore ? '이전 기록 더 보기로 앞선 선택을 확인하세요.' : roomName + '방에서 함께 고른 가게가 여기에 쌓여요.' }}</p></div>
         <article v-for="(h,index) in roomHistory" :key="h.id" :data-record="h.id" class="record-entry">
-          <span class="record-room" :class="h.room || 'lunch'" :aria-label="h.room === 'coffee' ? '커피' : '점심'">{{ h.room === 'coffee' ? '☕' : '🍚' }}</span>
+          <span class="record-room" :class="h.room || 'lunch'" :aria-label="roomInfo(h.room).short">{{ roomInfo(h.room).icon }}</span>
           <div class="record-details"><div class="record-topline"><time>{{ formatTime(h.at) }}</time><div class="record-actions"><span v-if="index === roomHistory.length - 1" class="record-latest">최근</span><ResultShare :result="h" compact /></div></div><h3>{{ h.restaurant.name }}</h3><p>{{ h.actor.emoji }} {{ h.actor.name }}</p></div>
         </article>
       </div>

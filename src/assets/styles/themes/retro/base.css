@@ -727,6 +727,11 @@ canvas {
   background: #b8774512;
 }
 
+.room-badge.dinner {
+  color: #a2552c;
+  background: #c96a3514;
+}
+
 .room-badge.lunch {
   color: var(--acc);
   background: #e8553d0d;

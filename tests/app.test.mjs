@@ -254,6 +254,7 @@ test('기존 단일 점심방의 설정·이력·채팅을 두 방으로 전환�
 }))
 
 import { mkdir } from 'node:fs/promises'
+import { roomForCode } from '../shared/rooms.mjs'
 import { importSource, parseCsvRecord } from '../server/source.mjs'
 import { TOWER, distanceKm, eligible } from '../shared/places.mjs'
 const csvHeader=['상가업소번호','상호명','지점명','상권업종대분류코드','상권업종소분류코드','상권업종소분류명','도로명주소','경도','위도']
@@ -273,7 +274,8 @@ test('서울 CSV의 BOM·쉼표·인용부호·줄바꿈, 업종과 2km 경계�
   await prepareCsv(dir)
   const result=await importSource(path.join(dir,'source/seoul.csv'),path.join(root,'config/source-categories.json'))
   assert.equal(result.metadata.rows,5);assert.equal(result.places.length,4);assert.equal(result.places.find(p=>p.sourceId==='a').name,'카페, "A"\n두번째 줄')
-  assert.equal(result.places.find(p=>p.sourceId==='d').room,null)
+  assert.equal(result.places.find(p=>p.sourceId==='d').room,'dinner')
+  assert.equal(roomForCode('I21101',JSON.parse(await readFile(path.join(root,'config/source-categories.json'),'utf8'))),null)
   assert.equal(distanceKm(TOWER),0);assert.equal(eligible({...TOWER},0),true)
   assert.equal(eligible({lat:null,lng:null},2),false);assert.equal(eligible({...TOWER,excluded:true},1),false);assert.equal(eligible({...TOWER,excluded:true},1,true),true)
   assert.equal(eligible({...TOWER,sourceMissing:true},1,true),false)

@@ -17,14 +17,14 @@ async function fixture(fn) {
     await rm(dir, { recursive: true, force: true })
   }
 }
-test('원본·운영 데이터 없이 개발 목록과 두 방의 추첨 후보를 준비한다', () => fixture(async dir => {
+test('원본·운영 데이터 없이 개발 목록과 세 방의 추첨 후보를 준비한다', () => fixture(async dir => {
   const { dataDir, catalogFile } = await prepareDevelopmentData(dir)
   assert.equal(dataDir, path.join(dir, '.dev-data'))
   const index = JSON.parse(await readFile(path.join(dataDir, 'source-index.json'), 'utf8'))
   const catalog = JSON.parse(await readFile(catalogFile, 'utf8'))
-  assert.equal(index.metadata.rows, 7)
-  assert.equal(index.places.length, 7)
-  for (const room of ['coffee', 'lunch']) assert.equal(catalog.filter(row => row.room === room).length, 2)
+  assert.equal(index.metadata.rows, 10)
+  assert.equal(index.places.length, 10)
+  for (const room of ['coffee', 'lunch', 'dinner']) assert.equal(catalog.filter(row => row.room === room).length, 2)
   assert.ok(index.places.every(row => row.name.startsWith('[개발샘플]')))
   await assert.rejects(access(path.join(dir, 'data')), { code: 'ENOENT' })
 }))
