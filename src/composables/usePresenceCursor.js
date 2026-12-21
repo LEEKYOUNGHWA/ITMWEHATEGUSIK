@@ -12,7 +12,7 @@ export function usePresenceCursor({ connected, state, selfId, send, sync, enable
     visible = false
   }
   function move(event) {
-    if (!enabled() || !connected.value || Date.now() - lastMove < 50) return
+    if (event.pointerType === 'touch' || !enabled() || !connected.value || Date.now() - lastMove < 50) return
     lastMove = Date.now()
     const cursor = normalizedCursor(event.clientX, event.clientY, innerWidth, innerHeight)
     if (!cursor) { leave(); return }

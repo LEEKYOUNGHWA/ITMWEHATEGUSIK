@@ -1,4 +1,4 @@
-import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, watch, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
 import { readPreference, writePreference } from '../services/browserPreferences.js'
 
 import { ROOM_IDS, ROOMS } from '../../shared/rooms.mjs'
@@ -8,7 +8,7 @@ export const ROOM_VIEWS = ROOM_IDS.map(id => ({ id, label: ROOMS[id].label, icon
 export function useWorkspaceLayout(route, router) {
   const mobileQuery = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 760px)') : null
   const isMobile = ref(!!mobileQuery?.matches)
-  const initialView = readPreference('lunch-active-view', 'lunch')
+  const initialView = ROOM_IDS.includes(route.path.slice(1)) ? route.path.slice(1) : route.path==='/'?'lunch':readPreference('lunch-active-view', 'lunch')
   const activeView = ref(ROOM_VIEWS.some(view => view.id === initialView) ? initialView : 'lunch')
   const currentRoom = computed(() => activeView.value)
   const candidatesOpen = ref(false)
@@ -19,10 +19,14 @@ export function useWorkspaceLayout(route, router) {
     animation: readPreference('lunch-show-animation', 'true') !== 'false'
   })
 
+  watch(()=>route.path,path=>{
+    const id=path.slice(1)||'lunch'
+    if(ROOM_IDS.includes(id))activeView.value=id
+  })
   function chooseView(view) {
     activeView.value = view
     writePreference('lunch-active-view', view)
-    if (route.path !== '/') router.push('/')
+    if (route.path !== '/'+view) router.push('/'+view)
   }
   function setWheelOpen(open) {
     if (open && isMobile.value) recordsOpen.value = false

@@ -44,7 +44,7 @@ export async function handleAccount(req,res,{profiles,clients,connections,publis
     const connection=[...clients.values()].find(peer=>peer.joined&&peer.ip===ip&&peer.id===req.headers['x-connection-id'])
     return json(200,{
       profile:{id:known.id,name:known.name,emoji:known.emoji,updatedAt:known.updatedAt},
-      connection:{ip,...describeAgent(req.headers['user-agent']),connectedAt:connection?.connectedAt||null,status:connection?'connected':'disconnected'}
+      connection:{ip:req.clientAddress??ip,...describeAgent(req.headers['user-agent']),connectedAt:connection?.connectedAt||null,status:connection?'connected':'disconnected'}
     })
   }catch(error){
     if(!error.status)console.error('개인 정보 처리 실패:',error.message)

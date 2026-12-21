@@ -1,3 +1,4 @@
+import {roomFetch} from '../services/workspace.js'
 import { computed, reactive, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { EMOJIS } from '../../shared/emojis.mjs'
 import { ROOM_IDS } from '../../shared/rooms.mjs'
@@ -50,7 +51,7 @@ export function createRoomSession({
       }
     }
     timeline.absorb(message)
-    for (const key of ['catalogVersion', 'people', 'sourceStatus']) if (key in message) state[key] = message[key]
+    for (const key of ['workspace','catalogVersion', 'people', 'sourceStatus']) if (key in message) state[key] = message[key]
     if (message.serverNow) serverOffset.value = message.serverNow - Date.now()
   }
 
@@ -189,7 +190,7 @@ export function createRoomSession({
   }
   async function changeChat(row, text) {
     if (!connected.value) throw new Error('서버에 연결된 후 다시 시도해 주세요.')
-    const response = await fetch(`/api/chat/${encodeURIComponent(row.id)}`, {
+    const response = await roomFetch(`/api/chat/${encodeURIComponent(row.id)}`, {
       method: text === undefined ? 'DELETE' : 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ revision: row.revision || 0, ...(text === undefined ? {} : { text }) })

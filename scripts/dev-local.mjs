@@ -12,5 +12,10 @@ process.env.APP_DEVELOPMENT = '1'
 delete process.env.AUTO_DEPLOY_MANAGED
 delete process.env.APP_REVISION
 if (!process.argv.includes('--dev')) process.argv.push('--dev')
-console.log('개발 전용: http://localhost:3001 / .dev-data (초기 가게는 가상 샘플입니다)')
-await import('../server/index.mjs')
+const {createServer}=await import('vite')
+const {localSpaces}=await import('../server/local-spaces.mjs')
+const {workspaceServer}=await import('../server/workspaces.mjs')
+const spaces=await localSpaces(dataDir)
+const server=workspaceServer(spaces,null,(req,res)=>vite.middlewares(req,res))
+const vite=await createServer({root,configLoader:'native',server:{middlewareMode:true,hmr:{server}},appType:'spa'})
+server.listen(3001,'127.0.0.1',()=>console.log('Local rooms http://localhost:3001',dataDir))

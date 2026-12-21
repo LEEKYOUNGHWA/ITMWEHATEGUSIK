@@ -2,11 +2,26 @@
 .panel-toggle-icon { display:block; width:22px; height:22px; margin:auto; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .panel-toggle-label { display:none; }
 
+.mobile-dock {display:none}
 @media (max-width:760px) {
+  .lunch-app .mobile-dock {
+    display:flex;position:fixed;bottom:0;left:0;right:0;z-index:1400;
+    padding:5px 10px calc(5px + env(safe-area-inset-bottom,0px));gap:6px;
+    background:var(--card,#fff);border-top:1px solid var(--line,#ddd);
+  }
+  .lunch-app .mobile-dock button {
+    flex:1;display:grid;place-items:center;background:transparent;border:0;
+    height:48px;font-family:inherit;font-size:12px;font-weight:700;color:inherit;border-radius:12px;
+  }
+  .mobile-dock svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+  .lunch-app .mobile-dock button[aria-pressed=true] {color:#bf3925;background:#fff0eb}
+  [data-theme=retro] .lunch-app .mobile-dock button[aria-pressed=true] {background:#183878;color:white;border-radius:2px}
+  html .lunch-app.lunch-app .wheel-panel-toggle,html .lunch-app.lunch-app .records-panel-toggle {display:none!important}
+
   .lunch-app.lunch-app.lunch-app {
     --dock-space:0px;
     --wheel-space:0px;
-    --mobile-drawer-width:calc(100vw - 28px);
+    --mobile-drawer-width:calc(100vw - 20px);
     --drawer-duration:260ms;
     --drawer-easing:cubic-bezier(.22,.61,.36,1);
     --wheel-width:var(--mobile-drawer-width);
@@ -14,7 +29,7 @@
     --drawer-width:var(--wheel-width);
     --workspace-bottom:0px;
   }
-  .lunch-app.lunch-app .background { left:0; right:0; bottom:0; }
+  .lunch-app.lunch-app .background { left:0; right:0; bottom:calc(58px + env(safe-area-inset-bottom,0px)); }
   .lunch-app.lunch-app .shared-stage { margin:0; padding:0; min-height:0; overflow:visible; }
   .lunch-app.lunch-app .radius-toolbar {
     top:calc(var(--header-height) + 10px); left:12px; right:12px;
@@ -27,11 +42,11 @@
   .lunch-app.lunch-app .wheel-card,
   .lunch-app.lunch-app .wheel-card.expanded {
     position:fixed; top:calc(var(--header-height) + 84px); left:0; right:auto;
-    bottom:calc(24px + env(safe-area-inset-bottom,0px));
+    bottom:calc(68px + env(safe-area-inset-bottom,0px));
     display:grid; grid-template-columns:minmax(0,1fr); gap:0;
     width:var(--mobile-drawer-width); max-width:none; min-width:0; height:auto; max-height:none;
     margin:0; padding:12px; overflow:hidden; z-index:1150;
-    border-left:0; border-radius:0 12px 12px 0;
+    left:10px; border-radius:16px;
   }
   .lunch-app.lunch-app .wheel-main {
     display:grid; grid-template-rows:auto auto auto minmax(110px,1fr) auto auto;
@@ -58,10 +73,10 @@
   .lunch-app.lunch-app .side-panel,
   .lunch-app.lunch-app .side-panel.open {
     position:fixed; top:calc(var(--header-height) + 84px); left:auto; right:0;
-    bottom:calc(24px + env(safe-area-inset-bottom,0px));
+    bottom:calc(68px + env(safe-area-inset-bottom,0px));
     width:var(--mobile-drawer-width); height:auto; min-width:0; max-width:none; max-height:none;
     margin:0; display:flex; overflow:hidden; z-index:1200;
-    border-right:0; border-radius:12px 0 0 12px;
+    right:10px; border-radius:16px;
   }
   .lunch-app.lunch-app .records-stack { width:100%; grid-template-rows:minmax(110px,38fr) minmax(180px,62fr); }
   .lunch-app.lunch-app .records-heading { padding:12px 14px 8px; gap:5px; }
@@ -125,8 +140,8 @@
   .lunch-app.lunch-app .settings-content textarea { font-size:16px; max-width:100%; }
   .lunch-app.lunch-app .workspace-header .site-title { overflow:hidden; }
   .lunch-app.lunch-app .workspace-header .site-title > .brand-copy { font-size:clamp(14px,4.3vw,20px); --brand-font-size:clamp(14px,4.3vw,20px); white-space:nowrap; }
-  .lunch-app.lunch-app .workspace-header .room-tabs { max-width:100%; gap:2px; overflow-x:auto; }
-  .lunch-app.lunch-app .workspace-header .room-tabs button { min-width:0; flex:1 0 auto; padding:0 12px; }
+  .lunch-app.lunch-app .workspace-header .room-tabs { width:100%; justify-self:stretch; max-width:100%; gap:2px; overflow-x:auto; }
+  .lunch-app.lunch-app .workspace-header .room-tabs button { min-width:0; flex:1 1 0; padding:0 2px; min-height:38px; }
   .lunch-app.lunch-app .workspace-header .header-theme-toggle > span { min-width:34px; padding:5px 3px; }
 }
 

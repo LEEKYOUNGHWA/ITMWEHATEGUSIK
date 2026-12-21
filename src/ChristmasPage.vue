@@ -1,4 +1,5 @@
 <script setup>
+import {prefix} from './services/workspace.js'
 import { ref, computed, inject, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import SharedRecords from './SharedRecords.vue'
 import { FOOD_TOOLS,isTable } from '../shared/coffee-time.mjs'
@@ -38,7 +39,7 @@ const lastOwn=computed(()=>items.value.filter(i=>i.profileId===state.selfProfile
 const canEdit=computed(()=>connected.value&&spaceReady.value&&!fatal.value)
 const toolHint=computed(()=>({view:cameraView.value==='tree'?'드래그로 트리 돌려보기 · 휠로 확대·축소 · Shift+드래그로 화면 이동':'왼쪽 드래그로 배경 이동 · 휠로 확대·축소 · 오른쪽 드래그로 회전',erase:'누른 채 지나가면 장식 전체가 지워져요 · 본인과 뒤 순번만',food:'식탁 위를 눌러 커피와 음식을 놓아요 · 의자를 누르면 앉아요',select:'장식이나 소품을 눌러 이야기를 읽어 보세요',tree:TOOLS.find(t=>t.id===treeTool.value)?.hint,room:FURNITURE.find(f=>f.id===roomTool.value)?.wall?'벽에 붙일 위치를 눌러 주세요':'빈 바닥에 소품을 놓아 주세요 · 회전 버튼으로 방향 변경'}[mode.value]))
 const chatVisible=computed(()=>!isMobile.value||mobileTab.value==='chat')
-const invitationCopy=computed(()=>invitationText(inviteMessage.value,sharing.value?.publicOrigin||location.origin))
+const invitationCopy=computed(()=>invitationText(inviteMessage.value,sharing.value?.publicOrigin||location.origin,prefix))
 const chatBox=computed(()=>records.value?.chatBox)
 defineExpose({chatBox})
 
@@ -120,7 +121,7 @@ async function makeInvite(){
   try{const blob=await engine.capture();if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(blob);invite.value={blob,url:blobUrl}}
   catch(e){notify(e.message)}finally{capturing.value=false}
 }
-function copyInvitation(){const text=invitationText(inviteMessage.value,sharing.value?.publicOrigin||location.origin);shareStatus.value=copyText(text)?'초대 문구와 링크를 복사했어요. Teams에 붙여넣어 주세요.':'자동 복사가 안 돼요. 아래 초대 문구와 링크를 직접 복사해 주세요.';return text}
+function copyInvitation(){const text=invitationText(inviteMessage.value,sharing.value?.publicOrigin||location.origin,prefix);shareStatus.value=copyText(text)?'초대 문구와 링크를 복사했어요. Teams에 붙여넣어 주세요.':'자동 복사가 안 돼요. 아래 초대 문구와 링크를 직접 복사해 주세요.';return text}
 function teamsShare(){copyInvitation();openTeams(sharing.value)}
 async function copyImage(){try{await navigator.clipboard.write([new ClipboardItem({'image/png':invite.value.blob})]);shareStatus.value='이미지를 복사했어요. Teams에 붙여넣은 뒤 초대 문구도 복사해 주세요.'}catch{shareStatus.value='이미지 복사를 지원하지 않아요. PNG를 내려받아 Teams에 첨부해 주세요.'}}
 </script>

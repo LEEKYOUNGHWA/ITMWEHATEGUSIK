@@ -1,3 +1,4 @@
+import {roomFetch} from '../services/workspace.js'
 import { ref, watch, onBeforeUnmount } from 'vue'
 
 export function useMapPlaces({ state, initialized, isHome, currentRoom, roomState, notify }) {
@@ -9,7 +10,7 @@ export function useMapPlaces({ state, initialized, isHome, currentRoom, roomStat
     if (!initialized.value || !isHome.value) return
     controller = new AbortController()
     try {
-      const response = await fetch('/api/places/map?' + new URLSearchParams({
+      const response = await roomFetch('/api/places/map?' + new URLSearchParams({
         room: currentRoom.value, radius: String(roomState.value.radiusKm)
       }), { signal: controller.signal })
       if (response.ok) restaurants.value = await response.json()
