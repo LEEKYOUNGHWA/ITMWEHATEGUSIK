@@ -1,4 +1,7 @@
 <script setup>
+import {prefix} from './services/workspace.js'
+import {roomFetch} from './services/workspace.js'
+
 import { ref, onMounted, nextTick } from 'vue'
 import { resultLink, resultText } from '../shared/sharing.mjs'
 import { roomInfo } from '../shared/rooms.mjs'
@@ -13,7 +16,7 @@ onMounted(async()=>{
   }catch(e){error.value=e.message}
   if(props.resultId){
     try{
-      const response=await fetch('/api/results/'+encodeURIComponent(props.resultId))
+      const response=await roomFetch('/api/results/'+encodeURIComponent(props.resultId))
       if(!response.ok)throw new Error(response.status===404?'공유한 결과를 찾을 수 없습니다.':'결과를 불러오지 못했습니다.')
       savedResult.value=await response.json()
     }catch(e){error.value=e.message}finally{loading.value=false}
@@ -23,7 +26,7 @@ async function selectMessage(){await nextTick();textBox.value?.focus();textBox.v
 function share(){
   const result=props.resultId?savedResult.value:props.result
   if(!result||!config.value)return
-  message.value=resultText(result,resultLink(config.value.publicOrigin||location.origin,result.id))
+  message.value=resultText(result,resultLink((config.value.publicOrigin||location.origin)+prefix,result.id))
   opened.value=true
   if(copyText(message.value)){
     copyStatus.value=config.value.teamsUrl?'복사했습니다. Teams에서 Ctrl+V로 붙여넣고 전송하세요.':'복사했습니다. Teams 채팅방에 Ctrl+V로 붙여넣으세요.'

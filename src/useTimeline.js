@@ -1,3 +1,4 @@
+import {roomFetch} from './services/workspace.js'
 import { reactive, nextTick } from 'vue'
 import { mergeRecords } from '../shared/timeline.mjs'
 
@@ -41,7 +42,7 @@ export function useTimeline(state, boxes, notify, visible = () => true) {
   async function request(key, params) {
     const controller=new AbortController(); controllers.add(controller)
     try {
-      const response=await fetch('/api/timeline/'+key+'?'+new URLSearchParams({...params,limit:50}),{signal:controller.signal})
+      const response=await roomFetch('/api/timeline/'+key+'?'+new URLSearchParams({...params,limit:50}),{signal:controller.signal})
       if(!response.ok) throw new Error('기록을 불러오지 못했습니다.')
       return await response.json()
     } finally { controllers.delete(controller) }

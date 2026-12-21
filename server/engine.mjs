@@ -7,7 +7,7 @@ import { randomUUID, randomInt } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Store, readJson, readLines, loadRestaurants, validateRestaurants, createSpin, EMOJIS, TAU, IpProfiles, normalizeIp, ROOM_IDS } from './model.mjs'
 
-import { eligible, distanceKm, validRadius } from '../shared/places.mjs'
+import { distanceKm as distanceFrom, validRadius } from '../shared/places.mjs'
 import { importInWorker } from './source.mjs'
 import { roomsForPlace, placeRooms, roomNames, roomInfo } from '../shared/rooms.mjs'
 import { validateSharing } from '../shared/sharing.mjs'
@@ -30,7 +30,10 @@ const store = cloud?.store ?? new Store(dataDir)
 if (!cloud) await store.init()
 const readData = (name, fallback) => cloud ? cloud.files[name] ?? fallback : readJson(path.join(dataDir,name),fallback)
 const lines = name => cloud ? cloud.files[name] ?? [] : readLines(path.join(dataDir,name))
-let sourceIndex = await readData('source-index.json', { metadata: null, places: [] })
+const workspace=cloud?.workspace
+const distanceKm=p=>distanceFrom(p,workspace?.location)
+const eligible=(p,radius,includeHidden=false)=>!p.sourceMissing&&(includeHidden||!p.excluded)&&distanceKm(p)!==null&&distanceKm(p)<=radius
+let sourceIndex = workspace ? await cloud.nearby(workspace.location) : await readData('source-index.json', { metadata: null, places: [] })
 let sourceBusy = false
 let sourceLookup = new Map(sourceIndex.places.map(p => [p.sourceId, p]))
 const categoryFile = path.join(root, 'config/source-categories.json')
@@ -38,7 +41,7 @@ const categoryFile = path.join(root, 'config/source-categories.json')
 // (or a moved code) applies without re-importing the source CSV.
 const sourceCategories = await readJson(categoryFile, {})
 const classifySource = index => ({ ...index, places: index.places.map(r => { if (!r.categoryCode) return r; const rooms = roomsForPlace(r, sourceCategories); return { ...r, room: rooms[0] || null, rooms } }) })
-sourceIndex = classifySource(sourceIndex)
+if(!workspace) sourceIndex = classifySource(sourceIndex)
 sourceLookup = new Map(sourceIndex.places.map(p => [p.sourceId, p]))
 const saved = await readData('settings.json', {})
 const profiles = new IpProfiles(store, await readData('profiles.json', {}))
@@ -69,7 +72,7 @@ const server = http.createServer()
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16384 })
 const send = (ws, type, payload) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type, ...payload })) }
 const broadcast = (type, payload, except) => { for (const ws of clients.keys()) if (ws !== except) send(ws, type, payload) }
-const people = () => [...clients.values()].filter(p => p.joined).map(({ id, name, emoji, color, cursor, message, messageAt }) => ({ id, name, emoji, color, cursor, message, messageAt }))
+const people = () => [...clients.values()].filter(p => p.joined).map(({ id, name, emoji, color, cursor, message, messageAt, address }) => ({ id, name, emoji, color, cursor, message, messageAt, ...(workspace?{address}:{}) }))
 const christmas = await createChristmas({store,clients,send,mutate})
 const settings = (overrides = {}) => ({ rooms: Object.fromEntries(ROOM_IDS.map(key => [key, { selectedIds: rooms[key].selectedIds, radiusKm: rooms[key].radiusKm, randomMode: rooms[key].randomMode, angle: rooms[key].angle, completedWheel: rooms[key].completedWheel, activeSpin: rooms[key].spin, ...overrides[key] }])) })
 // Lunch aliases let already-open clients reconnect during this update.
@@ -93,7 +96,7 @@ function roomView(key) {
   return {...rooms[key],poolSize:rows.length,effectiveIds:preview.map(r=>r.id),previewRestaurants:preview,spin:withActor(rooms[key].spin),lastResult:withActor(rooms[key].lastResult)}
 }
 const roomSnapshots = () => Object.fromEntries(ROOM_IDS.map(key => [key, roomView(key)]))
-const snapshot = () => ({ chatUpdates: chats.filter(row => row.revision).map(({id,text,revision,editedAt,deleted,deletedAt}) => ({id,text,revision,editedAt,deleted,deletedAt})), serverNow: Date.now(), restaurants: catalogView(), sourceStatus: sourceStatus(), catalogVersion, rooms: roomSnapshots(), selectedIds: rooms.lunch.selectedIds, angle: rooms.lunch.angle, spin: withActor(rooms.lunch.spin), lastResult: withActor(rooms.lunch.lastResult), history: history.slice(-50).map(withActor), chats: chats.slice(-50).map(c => profiles.current(c)), timeline: { history: { ...pageRecords(history), items: undefined }, chat: { ...pageRecords(chats), items: undefined } }, people: people() })
+const snapshot = () => ({ workspace, chatUpdates: chats.filter(row => row.revision).map(({id,text,revision,editedAt,deleted,deletedAt}) => ({id,text,revision,editedAt,deleted,deletedAt})), serverNow: Date.now(), restaurants: catalogView(), sourceStatus: sourceStatus(), catalogVersion, rooms: roomSnapshots(), selectedIds: rooms.lunch.selectedIds, angle: rooms.lunch.angle, spin: withActor(rooms.lunch.spin), lastResult: withActor(rooms.lunch.lastResult), history: history.slice(-50).map(withActor), chats: chats.slice(-50).map(c => profiles.current(c)), timeline: { history: { ...pageRecords(history), items: undefined }, chat: { ...pageRecords(chats), items: undefined } }, people: people() })
 function publishProfile(ip,identity) {
   for(const peer of clients.values())if(peer.ip===ip&&peer.joined){peer.name=identity.name;peer.emoji=identity.emoji;if(identity.id)peer.profileId=identity.id}
   for(const [peerSocket,peer]of clients)if(peer.ip===ip&&peer.joined)send(peerSocket,'welcome',{self:{id:peer.id,profileId:peer.profileId,name:peer.name,emoji:peer.emoji},...snapshot()})
@@ -111,7 +114,7 @@ async function finalizeSpin(key) {
   const state = rooms[key], spin = state.spin
   if (!spin) return
   const restaurant = spin.restaurant || restaurants.find(r => r.id === spin.winnerId) || { id: spin.winnerId, name: '삭제된 후보' }
-  const result = { sequence: history.length, id: spin.id, room: key, restaurantId: spin.winnerId, restaurant: { ...restaurant }, at: spin.startedAt + spin.duration, actor: spin.actor }
+  const result = { ...(spin.location?{location:spin.location}:{}), sequence: history.length, id: spin.id, room: key, restaurantId: spin.winnerId, restaurant: { ...restaurant }, at: spin.startedAt + spin.duration, actor: spin.actor }
   try {
     if (!history.some(r => r.id === spin.id)) { await store.append('history.jsonl', result); history.push(result) }
     const angle = ((spin.endAngle % TAU) + TAU) % TAU
@@ -233,7 +236,7 @@ async function handleMessage(ws,p,raw,joinTimeout) {
         if (ws.readyState !== WebSocket.OPEN) return
         p.joined = true; clearTimeout(joinTimeout)
         if (m.type === 'join') { const last = chats.findLast(row => row.profileId === identity.id); p.message = last ? last.text : ''; p.messageAt = last?.at || 0 }
-        if(identity.id&&!p.historyRecorded){p.historyRecorded=true;connections.record({...p,profileId:identity.id}).catch(error=>console.error('접속 이력 저장 실패:',error.message))}
+        if(identity.id&&!p.historyRecorded){p.historyRecorded=true;connections.record({...p,ip:p.address??p.ip,profileId:identity.id}).catch(error=>console.error('접속 이력 저장 실패:',error.message))}
         publishProfile(p.ip,identity);return
       }
       if (!p.joined) return
@@ -262,6 +265,20 @@ async function handleMessage(ws,p,raw,joinTimeout) {
           broadcast('chat', { chat: row }); broadcast('people', { people: people() })
         }
         catch(e) { requests.delete('chat:' + id); diskError(e) } })
+        return
+      }
+      if(workspace && m.type==='location')return error(ws,'방을 만든 후에는 위치를 변경할 수 없어요.',m.requestId)
+      if(workspace && m.type==='source-reload') {
+        if(ROOM_IDS.some(key=>rooms[key].spin))return error(ws,'돌림판 회전이 끝난 뒤 변경해 주세요.')
+        const index=await cloud.nearby(workspace.location,true)
+        sourceIndex=index
+        sourceLookup=new Map(index.places.map(p=>[p.sourceId,p]))
+        for(const room of Object.values(rooms)){
+          room.angle=0;room.completedWheel=null
+        }
+        await store.set('settings.json',settings())
+        catalogVersion++
+        broadcast('state',snapshot())
         return
       }
       if (m.type === 'source-reload') {
@@ -341,7 +358,7 @@ async function handleMessage(ws,p,raw,joinTimeout) {
           if(candidates.length<2)return error(ws,'반경 안의 추첨 가능한 후보가 2곳 이상 필요합니다.')
           // Uniform subset then uniform winner keeps every candidate equally likely.
           const shown=state.randomMode==='all'?sample(candidates):candidates
-          const spin={...createSpin(shown.map(r=>r.id),state.angle,p,Number(process.env.SPIN_DURATION)||4200),room:key,restaurants:shown,poolSize:candidates.length}
+          const spin={...(workspace?{location:workspace.location.name}:{}),...createSpin(shown.map(r=>r.id),state.angle,p,Number(process.env.SPIN_DURATION)||4200),room:key,restaurants:shown,poolSize:candidates.length}
           spin.restaurant={...shown.find(r=>r.id===spin.winnerId)}
           await store.set('settings.json', settings({ [key]: { activeSpin: spin } }))
           spin.startedAt = Date.now() + 180

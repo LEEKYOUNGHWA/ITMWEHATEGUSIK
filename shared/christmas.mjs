@@ -82,7 +82,7 @@ export function sampleStroke(segments,point,{spacing=.07,maxPoints=160}={}) {
   if(prev&&distance>.75){segments.push([]);if(segments.length>32)return false;segment=segments.at(-1)}
   segment.push(point.map(v=>Math.round(v*1000)/1000));return true
 }
-export function invitationText(message,origin) { return `${message.trim()||'우리 크리스마스 방에 놀러 오세요 🎄'}\n\n함께 트리와 나무집을 꾸며요.\n${new URL('/christmas',origin).href}` }
+export function invitationText(message,origin,space="") { return `${message.trim()||'우리 크리스마스 방에 놀러 오세요 🎄'}\n\n함께 트리와 나무집을 꾸며요.\n${new URL(space ? space+'/tree' : '/christmas',origin).href}` }
 
 export const RANKS = [
   {label:'왕',icon:'👑'},{label:'여왕',icon:'👸'},{label:'공작',icon:'⚜️'},

@@ -1,4 +1,6 @@
 <script setup>
+import {roomFetch} from './services/workspace.js'
+
 import { computed, inject, reactive, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import EmojiPicker from './EmojiPicker.vue'
@@ -10,7 +12,7 @@ let controller
 function resetDraft(value=profile){saveError.value='';draft.name=value.name;draft.emoji=value.emoji;baseline.value=JSON.stringify(draft)}
 watch(()=>[profile.name,profile.emoji],()=>{if(!dirty.value)resetDraft()})
 async function request(path,options={}){
-  const response=await fetch(path,{...options,headers:{'X-Connection-ID':selfId.value,...(options.body?{'Content-Type':'application/json'}:{})}})
+  const response=await roomFetch(path,{...options,headers:{'X-Connection-ID':selfId.value,...(options.body?{'Content-Type':'application/json'}:{})}})
   const data=await response.json()
   if(!response.ok)throw new Error(data.error||'정보를 처리하지 못했습니다.')
   return data
@@ -47,7 +49,7 @@ onBeforeUnmount(()=>{controller?.abort();window.removeEventListener('beforeunloa
     <form class="settings-card account-form" @submit.prevent="save">
       <h2>내 프로필</h2>
       <div class="profile-edit-row"><div class="profile-emoji-field"><span class="field-label">내 이모지</span><EmojiPicker v-model="draft.emoji" /></div><label class="profile-name-field">이름<input v-model="draft.name" maxlength="16" required autocomplete="nickname" placeholder="내 이름"></label></div>
-      <p class="settings-note">변경한 이름과 이모지는 같은 IP의 다른 탭과 기존 채팅·선정 이력에도 반영됩니다.</p>
+      <p class="settings-note">변경한 이름과 이모지는 같은 브라우저의 다른 탭과 기존 채팅·선정 이력에도 반영됩니다.</p>
       <p v-if="saveError" class="form-error" role="alert">{{saveError}}</p>
       <div class="settings-actions"><button type="button" class="secondary-action" :disabled="saving" @click="resetDraft()">되돌리기</button><button class="primary-action" :disabled="saving||loading||!connected||!dirty" type="submit">{{saving?'저장 중…':'변경 사항 저장'}}</button></div>
     </form>

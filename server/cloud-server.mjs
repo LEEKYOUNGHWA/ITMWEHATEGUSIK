@@ -1,18 +1,25 @@
+import {isIP} from 'node:net'
 import http from 'node:http'
 import {randomUUID,createHash} from 'node:crypto'
 import {WebSocketServer} from 'ws'
 import {evaluate} from './cloud-room.mjs'
 import {cursorRelay} from './cloud-cursor.mjs'
 
-export function cloudServer(db) {
+function clientAddress(req){
+  const value=process.env.VERCEL==='1'?String(req.headers['x-vercel-forwarded-for']||'').split(',')[0].trim():req.socket.remoteAddress
+  return isIP(value)?value.replace(/^::ffff:/,'').replace(/^::1$/,'127.0.0.1'):''
+}
+export function cloudServer(db, storage) {
   const host=randomUUID(), sockets=new Map(), timers=new Map()
   const relay=cursorRelay(sockets,async args=>{
+    if(!db)return 'ok'
     const {data,error}=await db.rpc('wheel_cursor',args)
     if(error) throw error
     return data
   })
   let subscription, channel, tick, cache, queue=Promise.resolve()
   function listen() {
+    if(!db)return Promise.resolve()
     if(subscription) return subscription
     channel=db.channel('wheel:'+host,{config:{private:true}})
     const current=channel
@@ -57,7 +64,9 @@ export function cloudServer(db) {
   }
   async function transact(command) {
     for(let i=0;i<12;i++) {
-      if(cache) {
+      if(storage) {
+        cache=await storage.read(cache)
+      } else if(cache) {
         const check=await db.from('wheel_room').select('revision').eq('id',1).single()
         if(check.error) throw check.error
         if(check.data.revision!==cache.revision) cache=null
@@ -69,13 +78,14 @@ export function cloudServer(db) {
       }
       const data=structuredClone(cache)
       const before=JSON.stringify(data.state)
-      const {state,packets,response,spins}=await evaluate(data.state,command,host)
+      const {state,packets,response,spins}=await evaluate(data.state,command,host,storage)
       const local=packets[host]
       delete packets[host]
       const hosts=[...new Set(state.peers.map(p=>p.host))]
       for(const key in packets) packets[key]={events:packets[key],hosts}
       if(Object.keys(packets).length || before!==JSON.stringify(state)) {
-        const result=await db.rpc('wheel_commit',{expected:data.revision,updated:state,packets})
+        const result=storage ? await storage.commit(cache,state,packets) :
+          await db.rpc('wheel_commit',{expected:data.revision,updated:state,packets})
         if(result.error) throw result.error
         if(!result.data) {cache=null;await new Promise(r=>setTimeout(r,20+Math.random()*80));continue}
         cache={revision:data.revision+1,state}
@@ -96,7 +106,7 @@ export function cloudServer(db) {
     let token=req.headers.cookie?.match(/(?:^|; *)wheel_device=([a-f0-9-]{36})(?:;|$)/)?.[1]
     if(!token && res) {
       token=randomUUID()
-      res.setHeader('Set-Cookie','wheel_device='+token+'; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=31536000')
+      res.setHeader('Set-Cookie','wheel_device='+token+'; HttpOnly; '+(db?'Secure; ':'')+'SameSite=Lax; Path=/; Max-Age=31536000')
     }
     return token && createHash('sha256').update(token).digest('hex')
   }
@@ -115,7 +125,7 @@ export function cloudServer(db) {
         if((length+=chunk.length)>8192){res.statusCode=413;return res.end()}
         chunks.push(chunk)
       }
-      const reply=await run({http:{method:req.method,url:url.pathname+url.search,headers:req.headers,body:Buffer.concat(chunks),identity:key}})
+      const reply=await run({http:{method:req.method,url:url.pathname+url.search,headers:req.headers,body:Buffer.concat(chunks),identity:key,address:clientAddress(req)}})
       res.writeHead(reply.statusCode,reply.headers)
       res.end(reply.data)
     } catch {res.statusCode=503;res.end('Room unavailable')}
@@ -128,7 +138,7 @@ export function cloudServer(db) {
       wss.handleUpgrade(req,socket,head,ws=>{
         const id=randomUUID()
         sockets.set(id,ws)
-        const end=setTimeout(()=>ws.close(1012),275000)
+        const end=db?setTimeout(()=>ws.close(1012),275000):null
         let joined=false, count=0, start=0
         const ready=listen()
         ready.catch(()=>ws.close(1012))
@@ -150,7 +160,7 @@ export function cloudServer(db) {
             await ready
             if(ws.readyState!==1)return
             joined=true
-            await run({id,identity:key,agent:req.headers['user-agent'],message})
+            await run({id,identity:key,address:clientAddress(req),agent:req.headers['user-agent'],message})
           } catch {ws.close(1012)}
         })
         ws.on('close',()=>{

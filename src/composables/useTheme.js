@@ -1,3 +1,4 @@
+import {roomFetch} from '../services/workspace.js'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { THEMES, DEFAULT_THEME, validTheme } from '../../shared/themes.mjs'
 import { readPreference, writePreference } from '../services/browserPreferences.js'
@@ -11,12 +12,12 @@ export function useTheme(connected) {
     if (!validTheme(value) || disposed) return
     theme.value = value
     document.documentElement.dataset.theme = value
-    document.title = '강서타워 커피·점심방'
+    document.title = '오늘의 돌림판'
     writePreference('lunch-theme', value)
   }
   apply(theme.value)
   async function request(options = {}) {
-    const response = await fetch('/api/me/preferences', options)
+    const response = await roomFetch('/api/me/preferences', options)
     const data = await response.json()
     if (!response.ok) throw new Error(data.error || '테마를 저장하지 못했습니다.')
     return data.preferences.theme

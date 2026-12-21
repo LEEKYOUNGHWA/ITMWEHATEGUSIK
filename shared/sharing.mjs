@@ -13,7 +13,7 @@ export function validateSharing(config = {}) {
 }
 
 export function resultLink(origin, id) {
-  const url = new URL('/', origin)
+  const url = new URL(new URL(origin).pathname, origin)
   url.searchParams.set('result', id)
   return url.href
 }

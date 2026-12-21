@@ -3,10 +3,10 @@ import { onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { TOWER } from '../shared/places.mjs'
-const props = defineProps({ restaurants: Array, result: Object, spin: Object, wheelVisible: Boolean, radiusKm: {type:Number,default:1} })
+const props = defineProps({ center:Object, restaurants: Array, result: Object, spin: Object, wheelVisible: Boolean, radiusKm: {type:Number,default:1} })
 const emit = defineEmits(['status'])
 const el = ref(null)
-const tower=[TOWER.lat,TOWER.lng] // 선유로 75 건물 대표 좌표, 출처는 README 참조
+const tower=[(props.center||TOWER).lat,(props.center||TOWER).lng]
 let winnerMarker, renderer, circle, map, markers = new Map(), layer, timer, loaded = false, manuallyMoved = false, resizeObserver, resizeFrame
 const valid = r => typeof r.lat === 'number' && typeof r.lng === 'number'
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -82,7 +82,7 @@ onMounted(() => {
   timer = setTimeout(() => { if (!loaded) emit('status','error') },10000)
   circle=L.circle(tower,{radius:props.radiusKm*1000,color:'#4f86c6',weight:1.5,fillOpacity:.05,interactive:false}).addTo(map)
   renderMarkers()
-  const towerLabel=document.createElement('span');towerLabel.textContent='강서타워';L.marker(tower,{icon:L.divIcon({className:'tower-marker',html:'🏢',iconSize:[38,38],iconAnchor:[19,38]}),interactive:false}).addTo(map).bindTooltip(towerLabel,{permanent:true,direction:'top',offset:[0,-38],className:'map-label'})
+  const towerLabel=document.createElement('span');towerLabel.textContent=props.center?.name||'강서타워';L.marker(tower,{icon:L.divIcon({className:'tower-marker',html:'🏢',iconSize:[38,38],iconAnchor:[19,38]}),interactive:false}).addTo(map).bindTooltip(towerLabel,{permanent:true,direction:'top',offset:[0,-38],className:'map-label'})
   overview(false)
   if (!props.spin) focus(props.result,false)
   resizeObserver=new ResizeObserver(()=>{

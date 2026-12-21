@@ -7,6 +7,7 @@
   "functions": {"api/ws.js": {"maxDuration": 300, "includeFiles": "config/*.json"}},
   "rewrites": [
     {"source": "/api/:wheelRoute((?!ws$).*)", "destination": "/api/ws?wheelRoute=:wheelRoute"},
-    {"source": "/:page(profile|places|settings|christmas)", "destination": "/index.html"}
+    {"source": "/:space([a-z0-9][a-z0-9-]{0,39})/:page(lunch|coffee|dinner|tree|profile|places|settings|christmas)", "destination": "/index.html"},
+    {"source": "/:space([a-z0-9][a-z0-9-]{0,39})", "destination": "/index.html"}
   ]
 }

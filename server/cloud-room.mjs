@@ -2,7 +2,7 @@ import { Readable } from 'node:stream'
 import { createEngine } from './engine.mjs'
 
 // Evaluate one command on an isolated revision. Publish only after CAS succeeds.
-export async function evaluate(state, command, host) {
+export async function evaluate(state, command, host, storage) {
   const files = state.files ??= {}
   const clients = new Map(), deliveries = new Map()
   const store = {
@@ -22,15 +22,16 @@ export async function evaluate(state, command, host) {
   let socket, peer
   const now = Date.now()
   for (const p of state.peers ?? []) {
-    if (p.expires <= now) continue
+    if (p.expires && p.expires <= now) continue
     const conn = attach(p)
     if (p.id === command.id && p.host === host) { socket=conn; peer=p }
   }
-  const engine = await createEngine({files,store,clients,requests:state.requests,version:state.version})
+  const engine = await createEngine({files,store,clients,requests:state.requests,version:state.version,
+    workspace:state.workspace,nearby:storage?.nearby})
   let response
   if (command.http) {
     const {method,url,headers,body,identity}=command.http
-    const req = Object.assign(Readable.from(body.length ? [body] : []),{method,url,headers,socket:{remoteAddress:identity}})
+    const req = Object.assign(Readable.from(body.length ? [body] : []),{method,url,headers,clientAddress:command.http.address,socket:{remoteAddress:identity}})
     response={statusCode:200,headers:{}}
     await engine.handleRequest(req,{
       setHeader(k,v){response.headers[k]=v},
@@ -43,7 +44,7 @@ export async function evaluate(state, command, host) {
     if (!peer && command.message.type==='join') {
       if (clients.size >= 64) throw Error('Room full')
       peer = engine.newPeer({headers:{'user-agent':command.agent},socket:{remoteAddress:command.identity}})
-      Object.assign(peer,{id:command.id,host,expires:now+310000})
+      Object.assign(peer,{id:command.id,address:command.address,host,expires:storage?.local?null:now+310000})
       socket=attach(peer)
     }
     if (!peer) throw Error('Rejoin required')

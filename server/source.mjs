@@ -13,7 +13,7 @@ export function parseCsvRecord(s){
   for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'){if(quoted&&s[i+1]==='"'){value+='"';i++}else quoted=!quoted}else if(c===','&&!quoted){fields.push(value);value=''}else value+=c}
   if(quoted)return null;fields.push(value);return fields
 }
-export async function importSource(file,categoryFile){
+export async function importSource(file,categoryFile,{citywide=false}={}){
   const before=await stat(file),categories=await readJson(categoryFile)
   if(!Array.isArray(categories.coffee)||!Array.isArray(categories.lunch))throw new Error('업종 설정 파일을 확인하세요.')
   const input=createReadStream(file),hash=createHash('sha256')
@@ -34,7 +34,8 @@ export async function importSource(file,categoryFile){
       if(get('상권업종대분류코드')!=='I2')continue
       const lat=Number(get('위도')),lng=Number(get('경도'))
       if(!get('위도')||!get('경도')||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){invalidCoordinates++;continue}
-      const distance=distanceKm({lat,lng});if(distance>2)continue
+      const distance=distanceKm({lat,lng});if(!citywide&&distance>2)continue
+      if(citywide && columns['시도명']!==undefined && get('시도명')!=='서울특별시')continue
       const sourceId=get('상가업소번호'),name=get('상호명'),branch=get('지점명'),code=get('상권업종소분류코드')
       if(!sourceId||!name||ids.has(sourceId))throw new Error('업소번호/이름 누락 또는 중복: '+sourceId)
       ids.add(sourceId)
