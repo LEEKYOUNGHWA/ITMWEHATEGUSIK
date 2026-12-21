@@ -21,7 +21,7 @@ export class ConnectionHistory {
   static async open(store) {
     const history=new ConnectionHistory(store)
     try {
-      const entries=await readJson(path.join(store.directory,'connections.json'),{})
+      const entries=store.files ? store.files['connections.json'] ?? {} : await readJson(path.join(store.directory,'connections.json'),{})
       if(!entries||typeof entries!=='object'||Array.isArray(entries)||Object.values(entries).some(rows=>!Array.isArray(rows)))throw new Error('잘못된 접속 이력 파일')
       history.entries=entries
       await history.prune()

@@ -4,7 +4,7 @@ import { readJson } from './model.mjs'
 import { cleanItem, floorAllowed, seatPosition, RANKS, canEraseItem } from '../shared/christmas.mjs'
 
 export async function createChristmas({store,clients,send,mutate}) {
-  let state=await readJson(path.join(store.directory,'christmas.json'),{revision:0,items:[],admissionSequence:0})
+  let state=store.files ? store.files['christmas.json'] ?? {revision:0,items:[],admissionSequence:0} : await readJson(path.join(store.directory,'christmas.json'),{revision:0,items:[],admissionSequence:0})
   if(!state||!Array.isArray(state.items)||!Number.isInteger(state.revision))throw new Error('christmas.json 형식이 잘못되었습니다.')
   const retained=state.items.filter(item=>!['wreath','frame'].includes(item.tool)).map(item=>item.tool==='table'?{...item,tool:'table4',revision:item.revision+1}:item)
   if(retained.length!==state.items.length||retained.some((item,index)=>item!==state.items[index])){
