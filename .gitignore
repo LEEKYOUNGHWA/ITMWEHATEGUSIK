@@ -14,3 +14,4 @@ data/
 
 # Isolated local development data
 /.dev-data/
+.vercel

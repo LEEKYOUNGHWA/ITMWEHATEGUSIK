@@ -1,4 +1,5 @@
-const connectionUrl = () => `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`
+const cloud = import.meta.env?.VITE_WHEEL_CLOUD === '1'
+const connectionUrl = () => `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${cloud ? '/api/ws' : '/ws'}`
 
 // Own only socket lifecycle, reconnect backoff and the server-clock heartbeat.
 export function createRoomConnection({
@@ -22,6 +23,17 @@ export function createRoomConnection({
 
   function connect() {
     if (stopped) return
+    if (cloud) {
+      fetch('/api/session',{cache:'no-store'}).then(response=>{
+        if(!response.ok) throw Error('Session unavailable')
+        if(!stopped) openSocket()
+      }).catch(()=>{if(!stopped) reconnectTimer=timers.setTimeout(connect,5000)})
+      return
+    }
+    openSocket()
+  }
+
+  function openSocket() {
     socket = new WebSocketCtor(typeof url === 'function' ? url() : url)
     socket.onopen = () => send('join', getProfile())
     socket.onmessage = event => {

@@ -1,0 +1,11 @@
+data/
+.dev-data/
+.deploy/
+.env*
+*.log
+tests/
+.git/
+node_modules/
+dist/
+supabase/
+AGENTS.md

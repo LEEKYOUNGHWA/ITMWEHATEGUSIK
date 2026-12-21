@@ -2,12 +2,14 @@
 import { normalizedCursor } from '../../shared/presence.mjs'
 
 export function usePresenceCursor({ connected, state, selfId, send, sync, enabled = () => true }) {
-  let lastMove = 0
+  let lastMove = 0, lastSent = 0, visible = false
+  const cloud = import.meta.env?.VITE_WHEEL_CLOUD === '1'
 
   function leave() {
     const person = state.people.find(person => person.id === selfId.value)
     if (person) person.cursor = null
-    if (connected.value) send('cursor', { visible: false })
+    if (connected.value && (!cloud || visible)) send('cursor', { visible: false })
+    visible = false
   }
   function move(event) {
     if (!enabled() || !connected.value || Date.now() - lastMove < 50) return
@@ -16,6 +18,10 @@ export function usePresenceCursor({ connected, state, selfId, send, sync, enable
     if (!cursor) { leave(); return }
     const person = state.people.find(person => person.id === selfId.value)
     if (person) person.cursor = cursor
+    if (cloud && (state.people.length < 2 || document.hidden ||
+      lastMove-lastSent < Math.max(100,Math.min(1000,state.people.length*20)))) return
+    lastSent = lastMove
+    visible = true
     send('cursor', { visible: true, ...cursor })
   }
   function onVisibility() {

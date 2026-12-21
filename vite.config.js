@@ -5,6 +5,7 @@ import vue from '@vitejs/plugin-vue'
 const root = normalizePath(fileURLToPath(new URL('.', import.meta.url))).replace(/\/$/, '')
 const privatePaths = ['.git', 'data', '.deploy', '.dev-data', 'config', 'server', 'tests', 'scripts'].map(dir => `${root}/${dir}/**`)
 export default defineConfig({
+  define: { 'import.meta.env.VITE_WHEEL_CLOUD': JSON.stringify(process.env.VERCEL === '1' || process.env.VITE_WHEEL_CLOUD === '1' ? '1' : '0') },
   plugins: [vue()],
   server: {
     allowedHosts: true,
