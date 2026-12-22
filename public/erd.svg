@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 720" font-family="system-ui,'Malgun Gothic',sans-serif" role="img" aria-label="돌림판 데이터베이스 ERD">
+<rect width="1100" height="720" fill="#fffaf6"/>
+<text x="30" y="26" font-size="15" font-weight="700" fill="#933118">방별 데이터</text>
+<text x="30" y="560" font-size="15" font-weight="700" fill="#5d524d">모든 방이 함께 쓰는 데이터</text>
+<path d="M300 78H260" fill="none" stroke="#d94b27" stroke-width="2"/>
+<text x="291" y="72" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="268" y="72" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<path d="M530 78H570" fill="none" stroke="#d94b27" stroke-width="2"/>
+<text x="538" y="72" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="562" y="72" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<path d="M415 60V36H955V60" fill="none" stroke="#d94b27" stroke-width="2"/>
+<text x="424" y="54" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="966" y="54" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<path d="M415 158V225" fill="none" stroke="#d94b27" stroke-width="2"/>
+<text x="425" y="173" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="425" y="219" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<path d="M300 140H282V430H300" fill="none" stroke="#d94b27" stroke-width="2"/>
+<text x="291" y="134" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="291" y="424" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<path d="M145 158V225" fill="none" stroke="#d94b27" stroke-width="2"/>
+<text x="155" y="173" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="155" y="219" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<path d="M30 140H14V430H30" fill="none" stroke="#a78f84" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="22" y="134" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="22" y="424" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<path d="M685 158V225" fill="none" stroke="#d94b27" stroke-width="2"/>
+<text x="695" y="173" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="695" y="219" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<path d="M570 140H552V430H570" fill="none" stroke="#d94b27" stroke-width="2"/>
+<text x="561" y="134" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="561" y="424" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<path d="M800 140H820V265H840" fill="none" stroke="#d94b27" stroke-width="2"/>
+<text x="809" y="134" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="831" y="259" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<path d="M955 158V225" fill="none" stroke="#d94b27" stroke-width="2"/>
+<text x="965" y="173" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="965" y="219" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<path d="M1070 110H1086V630H1070" fill="none" stroke="#a78f84" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="1078" y="104" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<text x="1078" y="624" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<path d="M800 608H840" fill="none" stroke="#a78f84" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="809" y="602" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">1</text>
+<text x="831" y="602" font-size="13" font-weight="700" fill="#933118" text-anchor="middle">N</text>
+<rect x="30" y="60" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M30 90V70a10 10 0 0 1 10-10H250a10 10 0 0 1 10 10V90Z" fill="#d94b27"/><text x="42" y="80" font-size="15" font-weight="700" fill="#fff">users</text>
+<text x="42" y="110" font-size="13" fill="#3c3431">PK id</text>
+<text x="42" y="129" font-size="13" fill="#3c3431">UK device_key</text>
+<text x="42" y="148" font-size="13" fill="#3c3431">name · emoji · theme</text>
+<rect x="300" y="60" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M300 90V70a10 10 0 0 1 10-10H520a10 10 0 0 1 10 10V90Z" fill="#d94b27"/><text x="312" y="80" font-size="15" font-weight="700" fill="#fff">workspaces</text>
+<text x="312" y="110" font-size="13" fill="#3c3431">PK slug</text>
+<text x="312" y="129" font-size="13" fill="#3c3431">name</text>
+<text x="312" y="148" font-size="13" fill="#3c3431">location_name · lat · lng</text>
+<rect x="570" y="60" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M570 90V70a10 10 0 0 1 10-10H790a10 10 0 0 1 10 10V90Z" fill="#d94b27"/><text x="582" y="80" font-size="15" font-weight="700" fill="#fff">rooms</text>
+<text x="582" y="110" font-size="13" fill="#3c3431">PK id  (coffee · lunch · dinner)</text>
+<text x="582" y="129" font-size="13" fill="#3c3431">radius_km</text>
+<text x="582" y="148" font-size="13" fill="#3c3431">random_mode</text>
+<rect x="840" y="60" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M840 90V70a10 10 0 0 1 10-10H1060a10 10 0 0 1 10 10V90Z" fill="#d94b27"/><text x="852" y="80" font-size="15" font-weight="700" fill="#fff">restaurants</text>
+<text x="852" y="110" font-size="13" fill="#3c3431">PK id</text>
+<text x="852" y="129" font-size="13" fill="#3c3431">name · category · address</text>
+<text x="852" y="148" font-size="13" fill="#3c3431">lat · lng · source_id</text>
+<rect x="30" y="225" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M30 255V235a10 10 0 0 1 10-10H250a10 10 0 0 1 10 10V255Z" fill="#d94b27"/><text x="42" y="245" font-size="15" font-weight="700" fill="#fff">connections</text>
+<text x="42" y="275" font-size="13" fill="#3c3431">PK id</text>
+<text x="42" y="294" font-size="13" fill="#3c3431">FK profile_id</text>
+<text x="42" y="313" font-size="13" fill="#3c3431">connected_at · browser · os</text>
+<rect x="300" y="225" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M300 255V235a10 10 0 0 1 10-10H520a10 10 0 0 1 10 10V255Z" fill="#d94b27"/><text x="312" y="245" font-size="15" font-weight="700" fill="#fff">wheel_sync</text>
+<text x="312" y="275" font-size="13" fill="#3c3431">PK id  (항상 1)</text>
+<text x="312" y="294" font-size="13" fill="#3c3431">revision · catalog_version</text>
+<text x="312" y="313" font-size="13" fill="#3c3431">peers · requests</text>
+<rect x="570" y="225" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M570 255V235a10 10 0 0 1 10-10H790a10 10 0 0 1 10 10V255Z" fill="#d94b27"/><text x="582" y="245" font-size="15" font-weight="700" fill="#fff">room_state</text>
+<text x="582" y="275" font-size="13" fill="#3c3431">PK·FK id</text>
+<text x="582" y="294" font-size="13" fill="#3c3431">angle</text>
+<text x="582" y="313" font-size="13" fill="#3c3431">active_spin · completed_wheel</text>
+<rect x="840" y="225" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M840 255V235a10 10 0 0 1 10-10H1060a10 10 0 0 1 10 10V255Z" fill="#d94b27"/><text x="852" y="245" font-size="15" font-weight="700" fill="#fff">room_restaurants</text>
+<text x="852" y="275" font-size="13" fill="#3c3431">PK id</text>
+<text x="852" y="294" font-size="13" fill="#3c3431">FK room_id · FK restaurant_id</text>
+<text x="852" y="313" font-size="13" fill="#3c3431">selected · excluded</text>
+<rect x="30" y="390" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M30 420V400a10 10 0 0 1 10-10H250a10 10 0 0 1 10 10V420Z" fill="#d94b27"/><text x="42" y="410" font-size="15" font-weight="700" fill="#fff">chat_messages</text>
+<text x="42" y="440" font-size="13" fill="#3c3431">PK id</text>
+<text x="42" y="459" font-size="13" fill="#3c3431">profile_id</text>
+<text x="42" y="478" font-size="13" fill="#3c3431">text · at_ms</text>
+<rect x="300" y="390" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M300 420V400a10 10 0 0 1 10-10H520a10 10 0 0 1 10 10V420Z" fill="#d94b27"/><text x="312" y="410" font-size="15" font-weight="700" fill="#fff">locations</text>
+<text x="312" y="440" font-size="13" fill="#3c3431">PK name</text>
+<text x="312" y="459" font-size="13" fill="#3c3431">lat · lng</text>
+<rect x="570" y="390" width="230" height="98" rx="10" fill="#fff" stroke="#efb9a5"/><path d="M570 420V400a10 10 0 0 1 10-10H790a10 10 0 0 1 10 10V420Z" fill="#d94b27"/><text x="582" y="410" font-size="15" font-weight="700" fill="#fff">spin_history</text>
+<text x="582" y="440" font-size="13" fill="#3c3431">PK id</text>
+<text x="582" y="459" font-size="13" fill="#3c3431">FK room_id · restaurant_id</text>
+<text x="582" y="478" font-size="13" fill="#3c3431">at_ms · actor · restaurant</text>
+<rect x="30" y="590" width="230" height="98" rx="10" fill="#fff" stroke="#8d7d75"/><path d="M30 620V600a10 10 0 0 1 10-10H250a10 10 0 0 1 10 10V620Z" fill="#5d524d"/><text x="42" y="610" font-size="15" font-weight="700" fill="#fff">wheel_budget</text>
+<text x="42" y="640" font-size="13" fill="#3c3431">PK id  (항상 1)</text>
+<text x="42" y="659" font-size="13" fill="#3c3431">day</text>
+<text x="42" y="678" font-size="13" fill="#3c3431">messages · bytes</text>
+<rect x="300" y="590" width="230" height="98" rx="10" fill="#fff" stroke="#8d7d75"/><path d="M300 620V600a10 10 0 0 1 10-10H520a10 10 0 0 1 10 10V620Z" fill="#5d524d"/><text x="312" y="610" font-size="15" font-weight="700" fill="#fff">wheel_room</text>
+<text x="312" y="640" font-size="13" fill="#3c3431">PK id  (항상 1)</text>
+<text x="312" y="659" font-size="13" fill="#3c3431">revision</text>
+<text x="312" y="678" font-size="13" fill="#3c3431">state  (이전 저장소 보존용)</text>
+<rect x="570" y="590" width="230" height="98" rx="10" fill="#fff" stroke="#8d7d75"/><path d="M570 620V600a10 10 0 0 1 10-10H790a10 10 0 0 1 10 10V620Z" fill="#5d524d"/><text x="582" y="610" font-size="15" font-weight="700" fill="#fff">source_release</text>
+<text x="582" y="640" font-size="13" fill="#3c3431">PK id  (항상 1)</text>
+<text x="582" y="659" font-size="13" fill="#3c3431">metadata  (적용 중인 자료)</text>
+<rect x="840" y="590" width="230" height="98" rx="10" fill="#fff" stroke="#8d7d75"/><path d="M840 620V600a10 10 0 0 1 10-10H1060a10 10 0 0 1 10 10V620Z" fill="#5d524d"/><text x="852" y="610" font-size="15" font-weight="700" fill="#fff">source_restaurants</text>
+<text x="852" y="640" font-size="13" fill="#3c3431">PK batch · source_id</text>
+<text x="852" y="659" font-size="13" fill="#3c3431">name · category_code</text>
+<text x="852" y="678" font-size="13" fill="#3c3431">lat · lng</text>
+<text x="30" y="708" font-size="13" fill="#6b5e58">실선: DB 외래 키 · 점선: 외래 키 없이 앱에서 맞추는 관계 · 방별 테이블은 모두 workspace_id를 기본 키에 포함</text>
+</svg>

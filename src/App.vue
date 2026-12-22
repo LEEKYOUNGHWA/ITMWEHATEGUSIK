@@ -91,7 +91,7 @@ provide('workspace', {
       <SharedRecords ref="recordsPanel" v-model="draft" :current-room="currentRoom" :state="state" :timeline="timeline" :connected="connected" :self-id="personId" @chat="chat(draft)" />
     </aside>
     </Transition>
-    <PresenceLayer :people="state.people" :effects="effects" :show-effects="isHome" />
+    <PresenceLayer :people="state.people" :self-id="personId" :effects="effects" :show-effects="isHome" />
     <nav v-if="isHome" class="mobile-dock" aria-label="화면 전환">
       <button :aria-pressed="wheelOpen" @click="setWheelOpen(true)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M6 6l12 12M6 18 18 6"/></svg>돌림판</button>
       <button :aria-pressed="!wheelOpen&&!recordsOpen" @click="closePanels"><svg viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>지도</button>

@@ -1,11 +1,24 @@
 ﻿import { onMounted, onBeforeUnmount } from 'vue'
-import { normalizedCursor } from '../../shared/presence.mjs'
+import { cursorInterval, normalizedCursor } from '../../shared/presence.mjs'
 
-export function usePresenceCursor({ connected, state, selfId, send, sync, enabled = () => true }) {
-  let lastMove = 0, lastSent = 0, visible = false
-  const cloud = import.meta.env?.VITE_WHEEL_CLOUD === '1'
+export function usePresenceCursor({ connected, state, selfId, send, sync, enabled = () => true,
+  cloud = import.meta.env?.VITE_WHEEL_CLOUD === '1' }) {
+  let lastMove = 0, lastSent = 0, visible = false, pending = null, timer = null
 
+  function cancel() {
+    clearTimeout(timer)
+    timer = pending = null
+  }
+  function flush() {
+    const cursor = pending
+    cancel()
+    if (!cursor || !connected.value || document.hidden || state.people.length < 2) return
+    lastSent = Date.now()
+    visible = true
+    send('cursor', { visible: true, ...cursor })
+  }
   function leave() {
+    cancel()
     const person = state.people.find(person => person.id === selfId.value)
     if (person) person.cursor = null
     if (connected.value && (!cloud || visible)) send('cursor', { visible: false })
@@ -18,9 +31,14 @@ export function usePresenceCursor({ connected, state, selfId, send, sync, enable
     if (!cursor) { leave(); return }
     const person = state.people.find(person => person.id === selfId.value)
     if (person) person.cursor = cursor
-    if (cloud && (state.people.length < 2 || document.hidden ||
-      lastMove-lastSent < Math.max(100,Math.min(1000,state.people.length*20)))) return
-    lastSent = lastMove
+    if (cloud) {
+      // Send the latest position once per interval, including where the pointer stopped.
+      pending = cursor
+      const wait = cursorInterval(state.people.length) - (lastMove - lastSent)
+      if (wait <= 0) flush()
+      else timer ??= setTimeout(flush, wait)
+      return
+    }
     visible = true
     send('cursor', { visible: true, ...cursor })
   }
@@ -36,6 +54,7 @@ export function usePresenceCursor({ connected, state, selfId, send, sync, enable
     window.addEventListener('blur', leave)
   })
   onBeforeUnmount(() => {
+    cancel()
     document.removeEventListener('pointermove', move)
     document.removeEventListener('pointerleave', leave)
     document.removeEventListener('visibilitychange', onVisibility)
