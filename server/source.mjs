@@ -13,7 +13,7 @@ export function parseCsvRecord(s){
   for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'){if(quoted&&s[i+1]==='"'){value+='"';i++}else quoted=!quoted}else if(c===','&&!quoted){fields.push(value);value=''}else value+=c}
   if(quoted)return null;fields.push(value);return fields
 }
-export async function importSource(file,categoryFile,{citywide=false,city='서울특별시'}={}){
+export async function importSource(file,categoryFile,{citywide=false,city='서울특별시',center}={}){
   const before=await stat(file),categories=await readJson(categoryFile)
   if(!Array.isArray(categories.coffee)||!Array.isArray(categories.lunch))throw new Error('업종 설정 파일을 확인하세요.')
   const input=createReadStream(file),hash=createHash('sha256')
@@ -34,7 +34,7 @@ export async function importSource(file,categoryFile,{citywide=false,city='서�
       if(get('상권업종대분류코드')!=='I2')continue
       const lat=Number(get('위도')),lng=Number(get('경도'))
       if(!get('위도')||!get('경도')||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){invalidCoordinates++;continue}
-      const distance=distanceKm({lat,lng});if(!citywide&&distance>2)continue
+      const distance=distanceKm({lat,lng},center);if(!citywide&&!(distance<=2))continue
       if(citywide && columns['시도명']!==undefined && get('시도명')!==city)continue
       const sourceId=get('상가업소번호'),name=get('상호명'),branch=get('지점명'),code=get('상권업종소분류코드')
       if(!sourceId||!name||ids.has(sourceId))throw new Error('업소번호/이름 누락 또는 중복: '+sourceId)
@@ -50,11 +50,11 @@ export async function importSource(file,categoryFile,{citywide=false,city='서�
     return {metadata:{url:SOURCE_URL,importedAt:new Date().toISOString(),bytes:after.size,sha256:hash.digest('hex'),rows,invalidCoordinates,count:places.length},places}
   }finally{lines.close();input.destroy()}
 }
-export function importInWorker(file,categoryFile){
+export function importInWorker(file,categoryFile,options){
   return new Promise((resolve,reject)=>{
-    const worker=new Worker(fileURLToPath(import.meta.url),{workerData:{file,categoryFile},execArgv:process.execArgv.filter(arg=>!arg.startsWith('--input-type'))});let done=false
+    const worker=new Worker(fileURLToPath(import.meta.url),{workerData:{file,categoryFile,options},execArgv:process.execArgv.filter(arg=>!arg.startsWith('--input-type'))});let done=false
     worker.once('message',m=>{done=true;m.error?reject(new Error(m.error)):resolve(m.result)})
     worker.once('error',reject);worker.once('exit',code=>{if(!done)reject(new Error('원본 처리 작업 종료: '+code))})
   })
 }
-if(!isMainThread)importSource(workerData.file,workerData.categoryFile).then(result=>parentPort.postMessage({result}),e=>parentPort.postMessage({error:e.message}))
+if(!isMainThread)importSource(workerData.file,workerData.categoryFile,workerData.options).then(result=>parentPort.postMessage({result}),e=>parentPort.postMessage({error:e.message}))

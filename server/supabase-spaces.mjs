@@ -14,7 +14,7 @@ export function supabaseSpaces(db) {
   const categories=readFile(new URL('../config/source-categories.json',import.meta.url),'utf8').then(JSON.parse)
   return {
     async list(){
-      return checked(db.from('workspaces').select('slug,name,location:location_name').order('created_at'))
+      return checked(db.from('workspaces').select('slug,name,location:location_name,lat,lng').order('created_at'))
     },
     async create(space,title,point){
       await checked(db.rpc('wheel_new_at',{space,title,point}))

@@ -26,7 +26,7 @@ npm run dev
 
 `node scripts/import-seoul.mjs "서울.csv" --dev seoul` 또는 `node scripts/import-seoul.mjs "부산.csv" --dev busan`
 
-업종 분류는 config/source-categories.json, 기본 좌표는 shared/places.mjs에서 관리합니다.
+업종 분류는 config/source-categories.json, 방 좌표는 DB의 workspaces와 locations에서 관리합니다.
 
 사용 기술, 무료 한도, ERD는 [설계 문서](DESIGN.md)에 있습니다.
 
@@ -38,7 +38,7 @@ npm run dev
 
 [서비스](https://itmwehategusik.vercel.app) · [Vercel](https://vercel.com/wehategusik/itmwehategusik) · [Supabase](https://supabase.com/dashboard/project/vtbwsnhncpqmhvmlizms) · [작업 규칙](AGENTS.md)
 
-- **주소** — 기존 `/itm` 링크는 `/gangseo`로 이동합니다. 데이터와 이력 보존을 위해 저장 키는 `itm`을 유지합니다.
+- **주소** — 기존 `/itm` 링크는 `/gangseo`로 이동합니다. 저장 키도 `gangseo`입니다.
 - **접근** — 방 목록은 공개됩니다. 브라우저 쿠키로 사용자를 구분하며 방 정보에 접속자 IP가 표시됩니다.
 - **환경변수** — 운영용 `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`는 Vercel Production 서버에만 둡니다. Git과 `VITE_` 변수에 키를 넣지 않습니다.
 - **서울 자료 갱신** — `node scripts/import-seoul.mjs "서울.csv"`로 건수를 확인합니다. 운영 반영 시에만 서버 환경변수를 설정하고 `--publish`를 추가합니다. 수기 가게는 별도 테이블에 보존합니다.

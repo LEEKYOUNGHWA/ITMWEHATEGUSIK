@@ -97,7 +97,7 @@ provide('workspace', {
       <button :aria-pressed="!wheelOpen&&!recordsOpen" @click="closePanels"><svg viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>지도</button>
       <button :aria-pressed="recordsOpen" @click="setRecordsOpen(true)"><svg viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2ZM8 9h8M8 13h5"/></svg>기록·채팅</button>
     </nav>
-    <footer v-if="isHome" class="system-statusbar"><b>🏢 {{state.workspace?.location?.name || '강서타워'}}</b><span>본 시스템은 배고픈 임직원을 위해 운영됩니다. 맛있는 점심, 행복한 팀워크! 🍚</span><small>오늘도 수고하셨습니다. 맛있게 드세요! ^_^ ♥</small></footer>
+    <footer v-if="isHome" class="system-statusbar"><b>🏢 {{state.workspace?.location?.name}}</b><span>본 시스템은 배고픈 임직원을 위해 운영됩니다. 맛있는 점심, 행복한 팀워크! 🍚</span><small>오늘도 수고하셨습니다. 맛있게 드세요! ^_^ ♥</small></footer>
     <Transition name="toast"><div v-if="notice" class="toast-message" role="alert">{{notice}}</div></Transition>
   </div>
 </template>

@@ -2,13 +2,16 @@
 import {ref,watch,onMounted,onBeforeUnmount} from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import {LOCATIONS,validPlace} from '../shared/places.mjs'
+import {validPlace} from '../shared/places.mjs'
+const props=defineProps({places:{type:Array,default:()=>[]}})
 const point=defineModel({required:true})
 const busy=defineModel('busy',{default:false})
 const el=ref(),notice=ref('')
 let map,pin,zone,seq=0
+// A moved pin no longer matches the place it started from.
+const pointName=()=>!point.value.name||props.places.some(p=>p.name===point.value.name)?'직접 선택':point.value.name
 function setPoint(lat,lng){
-  const name=LOCATIONS.some(p=>p.name===point.value.name)?'직접 선택':point.value.name
+  const name=pointName()
   point.value={name,lat:Number(lat.toFixed(6)),lng:Number(lng.toFixed(6))}
 }
 function preset(p){
@@ -34,7 +37,7 @@ function here(){
 }
 function manual(key,event){
   cancel()
-  const name=LOCATIONS.some(p=>p.name===point.value.name)?'직접 선택':point.value.name
+  const name=pointName()
   point.value={...point.value,name,[key]:event.target.value===''?'':Number(event.target.value)}
 }
 onMounted(()=>{
@@ -59,7 +62,7 @@ onBeforeUnmount(()=>{cancel();map?.remove()})
   <section class="room-point">
     <h3>방의 기준 위치</h3>
     <div class="presets">
-      <button v-for="p in LOCATIONS" type="button" :key="p.name" :aria-pressed="point.lat===p.lat&&point.lng===p.lng" @click="preset(p)">{{p.name}}</button>
+      <button v-for="p in places" type="button" :key="p.name+p.lat+p.lng" :aria-pressed="point.lat===p.lat&&point.lng===p.lng" @click="preset(p)">{{p.name}}</button>
       <button type="button" :disabled="busy" @click="here">{{busy?'확인 중…':'⌖ 현재 위치'}}</button>
     </div>
     <div class="pin-map" ref="el" aria-label="지도에서 방의 위치 선택"></div>

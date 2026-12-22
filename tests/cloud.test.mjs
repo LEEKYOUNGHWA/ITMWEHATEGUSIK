@@ -2,13 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {loadRestaurants} from '../server/model.mjs'
 import {evaluate} from '../server/cloud-room.mjs'
+import {PLACES} from './places.mjs'
 import {cursorRelay} from '../server/cloud-cursor.mjs'
 
 test('cloud room shares results, preserves chat and isolates browsers across instances',async()=>{
-  let current={records:{'restaurants':await loadRestaurants('config/restaurants.json')}}
+  const storage={nearby:async()=>({metadata:null,places:[]})}
+  let current={workspace:{slug:'gangseo',name:'강서타워',location:PLACES[0],locations:[]},records:{'restaurants':await loadRestaurants('config/restaurants.json')}}
   async function run(id,message) {
     const host=id+'-host'
-    const result=await evaluate(structuredClone(current),{id,identity:id,message},host)
+    const result=await evaluate(structuredClone(current),{id,identity:id,message},host,storage)
     current=result.state
     return result.packets
   }
@@ -18,16 +20,16 @@ test('cloud room shares results, preserves chat and isolates browsers across ins
   assert.notEqual(a['a-host'][0][1].self.profileId,b['b-host'][0][1].self.profileId)
   await run('a',{type:'chat',text:'hello',requestId:'one'})
   assert.equal(current.records['chat'].length,1)
-  const response=await evaluate(structuredClone(current),{http:{identity:'a',url:'/api/me',headers:{},method:'GET',body:Buffer.alloc(0)}},'other')
+  const response=await evaluate(structuredClone(current),{http:{identity:'a',url:'/api/me',headers:{},method:'GET',body:Buffer.alloc(0)}},'other',storage)
   assert.equal(response.response.statusCode,200)
   const spin=(await run('b',{type:'spin',room:'lunch',requestId:'s'}))['a-host'][0][1].spin
   assert.ok(spin.winnerId)
   const again=await run('a',{type:'spin',room:'lunch',requestId:'s2'})
   assert.equal(again['a-host'][0][1].type,'error')
   current.records['settings'].rooms.lunch.activeSpin.startedAt-=10000
-  const end=await evaluate(current,{},'other')
+  const end=await evaluate(current,{},'other',storage)
   assert.equal(end.packets['b-host'][0][1].result.id,spin.id)
-  await evaluate(end.state,{},'other')
+  await evaluate(end.state,{},'other',storage)
   assert.equal(end.state.records['history'].length,1)
 })
 

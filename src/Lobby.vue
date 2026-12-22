@@ -1,17 +1,23 @@
 <script setup>
-import {ref,onMounted} from 'vue'
-import {LOCATIONS,cleanLocation} from '../shared/places.mjs'
+import {ref,computed,onMounted} from 'vue'
+import {cleanLocation} from '../shared/places.mjs'
 import RoomMap from './RoomMap.vue'
 const locating=ref(false)
-const point=ref({...LOCATIONS[0]})
+// Only centers the map when no room exists yet.
+const emptyPoint={name:'',lat:37.5665,lng:126.978}
+const point=ref({...emptyPoint})
 const props=defineProps({missing:String})
 const rooms=ref([]), busy=ref(false), ready=ref(false), form=ref(false), error=ref(''), name=ref(''), slug=ref('')
+// Offer the places of existing rooms, once each.
+const places=computed(()=>[...new Map(rooms.value.map(({location:name,lat,lng})=>[[name,lat,lng].join('/'),{name,lat,lng}])).values()])
+function resetPoint(){point.value={...(places.value[0]||emptyPoint)}}
 onMounted(async()=>{
   document.title='돌려돌려돌림판'
   try{
     const res=await fetch('/api/workspaces')
     if(!res.ok)throw Error()
     rooms.value=await res.json()
+    resetPoint()
   }catch{error.value='목록을 불러오지 못했어요. 새로고침해 주세요.'}
   finally{ready.value=true}
 })
@@ -38,15 +44,15 @@ async function create(){
         <a :href="'/'+room.slug"><b>{{room.name}}<small>/{{room.slug}}</small></b><strong>→</strong></a>
       </li>
     </ul>
-    <button v-if="!form" class="add-room" @click="form=true">＋ 방 만들기</button>
+    <button v-if="!form" class="add-room" :disabled="!ready" @click="form=true">＋ 방 만들기</button>
     <form v-else @submit.prevent="create">
       <h2>방 만들기</h2>
       <label>방 이름<input v-model="name" required maxlength="40" placeholder="예) 기획팀"></label>
       <label>주소<input v-model="slug" required maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{0,39}" placeholder="영문, 숫자, 하이픈"></label>
       <small>{{ '/'+(slug.toLowerCase()||'방주소') }} · 목록을 보는 누구나 들어올 수 있어요.</small>
-      <RoomMap v-model:busy="locating" v-model="point"/>
+      <RoomMap v-model:busy="locating" v-model="point" :places="places"/>
       <small>방을 만들면 위치를 변경할 수 없어요.</small>
-      <div class="create-actions"><button type="button" @click="form=false;error='';point={...LOCATIONS[0]}">취소</button><button :disabled="busy||locating" type="submit">만들고 입장</button></div>
+      <div class="create-actions"><button type="button" @click="form=false;error='';resetPoint()">취소</button><button :disabled="busy||locating" type="submit">만들고 입장</button></div>
     </form>
     <a v-if="!form" class="design-link" href="/design">설계 문서 ↗</a>
     <p v-if="error" role="alert">{{error}}</p>

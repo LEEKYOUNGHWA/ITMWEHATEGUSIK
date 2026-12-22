@@ -257,7 +257,8 @@ test('기존 단일 점심방의 설정·이력·채팅을 두 방으로 전환�
 import { mkdir } from 'node:fs/promises'
 import { roomForCode, roomsForPlace } from '../shared/rooms.mjs'
 import { importSource, parseCsvRecord } from '../server/source.mjs'
-import { TOWER, distanceKm, eligible } from '../shared/places.mjs'
+import { distanceKm, eligible } from '../shared/places.mjs'
+import { TOWER } from './places.mjs'
 const csvHeader=['상가업소번호','상호명','지점명','상권업종대분류코드','상권업종소분류코드','상권업종소분류명','도로명주소','경도','위도']
 const csvField=v=>'"'+String(v).replaceAll('"','""')+'"'
 function csvData(rows){return '\uFEFF'+[csvHeader,...rows].map(r=>r.map(csvField).join(',')).join('\r\n')+'\r\n'}
@@ -273,7 +274,7 @@ test('서울 CSV의 BOM·쉼표·인용부호·줄바꿈, 업종과 2km 경계�
   assert.deepEqual(parseCsvRecord('"가,나","다""라"'),['가,나','다"라'])
   assert.equal(parseCsvRecord('"열린 필드'),null)
   await prepareCsv(dir)
-  const result=await importSource(path.join(dir,'source/seoul.csv'),path.join(root,'config/source-categories.json'))
+  const result=await importSource(path.join(dir,'source/seoul.csv'),path.join(root,'config/source-categories.json'),{center:TOWER})
   assert.equal(result.metadata.rows,5);assert.equal(result.places.length,4);assert.equal(result.places.find(p=>p.sourceId==='a').name,'카페, "A"\n두번째 줄')
   assert.equal(result.places.find(p=>p.sourceId==='d').room,'dinner')
   assert.equal(roomForCode('I21101',JSON.parse(await readFile(path.join(root,'config/source-categories.json'),'utf8'))),null)
@@ -283,9 +284,9 @@ test('서울 CSV의 BOM·쉼표·인용부호·줄바꿈, 업종과 2km 경계�
   assert.deepEqual(roomsForPlace({categoryCode:'I20101',name:'선화우거지갈비탕'},categories),['lunch'])
   assert.deepEqual(roomsForPlace({categoryCode:'I20112',name:'생선구이'},categories),['lunch','dinner'])
   assert.deepEqual(roomsForPlace({categoryCode:'I21101',name:'엄마네곱창'},categories),[])
-  assert.equal(distanceKm(TOWER),0);assert.equal(eligible({...TOWER},0),true)
-  assert.equal(eligible({lat:null,lng:null},2),false);assert.equal(eligible({...TOWER,excluded:true},1),false);assert.equal(eligible({...TOWER,excluded:true},1,true),true)
-  assert.equal(eligible({...TOWER,sourceMissing:true},1,true),false)
+  assert.equal(distanceKm(TOWER,TOWER),0);assert.equal(distanceKm(TOWER),null);assert.equal(eligible({...TOWER},TOWER,0),true)
+  assert.equal(eligible({lat:null,lng:null},TOWER,2),false);assert.equal(eligible({...TOWER,excluded:true},TOWER,1),false);assert.equal(eligible({...TOWER,excluded:true},TOWER,1,true),true)
+  assert.equal(eligible({...TOWER,sourceMissing:true},TOWER,1,true),false)
 }))
 test('전체 목록 노출 체크, 전체 랜덤, 공유 반경, 원본 교체와 실패 보존',()=>temporary(async dir=>{
   await writeFile(path.join(dir,'restaurants.json'),'[]');await prepareCsv(dir)
@@ -343,12 +344,12 @@ test('전체 목록 노출 체크, 전체 랜덤, 공유 반경, 원본 교체�
 
 test('원본 필수 열·중복 업소번호 오류와 수기 좌표 없는 가게를 안전하게 처리한다',()=>temporary(async dir=>{
   await prepareCsv(dir,[sourceRows[0],sourceRows[0]])
-  const parse=()=>importSource(path.join(dir,'source/seoul.csv'),path.join(root,'config/source-categories.json'))
+  const parse=()=>importSource(path.join(dir,'source/seoul.csv'),path.join(root,'config/source-categories.json'),{center:TOWER})
   await assert.rejects(parse(),/중복/)
   await writeFile(path.join(dir,'source/seoul.csv'),'상호명,위도\n가게,37')
   await assert.rejects(parse(),/필수 열/)
   const boundary=(km)=>({...TOWER,lat:TOWER.lat+km/6371*180/Math.PI})
-  assert.ok(distanceKm(boundary(1.999))<2);assert.ok(distanceKm(boundary(2.001))>2)
+  assert.ok(distanceKm(boundary(1.999),TOWER)<2);assert.ok(distanceKm(boundary(2.001),TOWER)>2)
 }))
 test('전체 랜덤은 많은 미노출 후보를 포함하고 표시 개수만 제한한다',()=>temporary(async dir=>{
   await writeFile(path.join(dir,'restaurants.json'),'[]')
