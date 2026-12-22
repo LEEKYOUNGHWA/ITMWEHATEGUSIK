@@ -35,7 +35,7 @@ async function create(){
     <div v-if="!ready">방 목록을 불러오는 중…</div>
     <ul>
       <li v-for="room in rooms" :key="room.slug">
-        <a :href="'/'+room.slug"><b>{{room.name}}<small>/{{room.slug}}</small></b><span v-if="room.name!==room.location">⌖ {{room.location}}</span><strong>→</strong></a>
+        <a :href="'/'+room.slug"><b>{{room.name}}<small>/{{room.slug}}</small></b><strong>→</strong></a>
       </li>
     </ul>
     <button v-if="!form" class="add-room" @click="form=true">＋ 방 만들기</button>
