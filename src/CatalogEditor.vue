@@ -4,7 +4,7 @@ import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import SourceBrowser from './SourceBrowser.vue'
 const props=defineProps({ restaurants:Array, version:Number, saving:Boolean, connected:Boolean, sourceStatus:Object, room:String })
-const emit=defineEmits(['save','reload-source'])
+const emit=defineEmits(['save'])
 const editVersion=ref(0),localError=ref(''),activeTab=ref('list')
 const blank=()=>({id:'',room:props.room||'coffee',name:'',category:'',description:'',hours:'',address:'',lat:'',lng:'',sourceId:null,excluded:false,exclusionReason:''})
 const form=reactive(blank()),baseline=ref(JSON.stringify(form))
@@ -36,12 +36,12 @@ defineExpose({reset,edit})
     </div>
     <div class="place-tabs" role="tablist" aria-label="가게 관리"><button id="places-list-tab" role="tab" :aria-selected="activeTab==='list'" aria-controls="places-list" @click="chooseTab('list')">가게 목록</button><button id="places-form-tab" role="tab" :aria-selected="activeTab==='form'" aria-controls="manual-place-form" @click="chooseTab('form')">{{form.id?'가게 수정':'수기 등록'}}</button><button v-if="form.id" class="place-new" type="button" :disabled="saving" @click="newForm">＋ 새 가게 등록</button></div>
     <div class="catalog-page-body">
-    <SourceBrowser id="places-list" role="tabpanel" aria-labelledby="places-list-tab" v-show="activeTab==='list'" :version="version" :saving="saving" :connected="connected" :source-status="sourceStatus" :room="room" @save="emit('save',$event)" @edit="edit" @reload="emit('reload-source')"/>
+    <SourceBrowser id="places-list" role="tabpanel" aria-labelledby="places-list-tab" v-show="activeTab==='list'" :version="version" :saving="saving" :connected="connected" :source-status="sourceStatus" :room="room" @save="emit('save',$event)" @edit="edit"/>
     <form v-show="activeTab==='form'" class="catalog-form" id="manual-place-form" role="tabpanel" aria-labelledby="places-form-tab" @submit.prevent="submit">
       <div class="catalog-form-heading"><h2>{{form.id?'가게 수정':'수기 등록'}}</h2><button v-if="form.id" type="button" class="text-button" @click="newForm">새로 등록하기</button></div>
       <div v-if="stale" class="catalog-warning">다른 사람이 목록을 수정했어요. <button type="button" @click="reload">최신 내용 불러오기</button></div>
       <div class="field-row"><label>등록할 방<select v-model="form.room" :disabled="saving"><option v-for="id in ROOM_IDS" :key="id" :value="id">{{ROOMS[id].icon}} {{ROOMS[id].label}}</option></select></label><label>이름 <span>*</span><input v-model="form.name" maxlength="60" required placeholder="카페 또는 식당 이름"></label></div>
-      <div class="field-row"><label>분류<input v-model="form.category" maxlength="100" placeholder="카페, 한식, 중식…"></label><label>거리 · 영업시간<input v-model="form.hours" maxlength="600" placeholder="도보 5분 · 11:00–21:00"></label></div>
+      <div class="field-row"><label>가게 분류<input v-model="form.category" maxlength="100" placeholder="카페, 한식, 중식…"></label><label>거리 · 영업시간<input v-model="form.hours" maxlength="600" placeholder="도보 5분 · 11:00–21:00"></label></div>
       <label>메뉴 · 설명<textarea v-model="form.description" rows="2" maxlength="600" placeholder="대표 메뉴나 추천 포인트"></textarea></label>
       <label>주소<input v-model="form.address" maxlength="600" placeholder="도로명주소"></label>
       <div class="field-row"><label>위도<input v-model="form.lat" type="number" step="any" min="-90" max="90" placeholder="37.520814"></label><label>경도<input v-model="form.lng" type="number" step="any" min="-180" max="180" placeholder="126.889040"></label></div>

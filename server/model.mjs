@@ -70,7 +70,7 @@ export class IpProfiles {
       const name = typeof incoming.name === 'string' && incoming.name.trim() ? [...incoming.name.trim()].slice(0, 16).join('') : previous.name
       const emoji = EMOJIS.includes(incoming.emoji) ? incoming.emoji : previous.emoji
       if (known && known.name === name && known.emoji === emoji) return known
-      const profile = { ...known, id: known?.id || randomUUID(), name, emoji, updatedAt: new Date().toISOString() }
+      const profile = { ...known, ...(explicit && incoming.name ? {customName:true} : {}), id: known?.id || randomUUID(), name, emoji, updatedAt: new Date().toISOString() }
       const next = { ...this.entries, [key]: profile }
       await this.store.set('profiles', next)
       this.entries = next

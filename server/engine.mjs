@@ -1,3 +1,4 @@
+import { snackName, snackNames } from './snack-names.mjs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -54,7 +55,17 @@ let catalogVersion = cloud?.version ?? 0, mutationQueue = Promise.resolve()
 const clients = cloud?.clients ?? new Map(), requests = new Map(cloud?.requests)
 const send = (ws, type, payload) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type, ...payload })) }
 const broadcast = (type, payload, except) => { for (const ws of clients.keys()) if (ws !== except) send(ws, type, payload) }
-const people = () => [...clients.values()].filter(p => p.joined).map(({ id, name, emoji, color, cursor, message, messageAt, address }) => ({ id, name, emoji, color, cursor, message, messageAt, ...(workspace?{address}:{}) }))
+const personId = peer => workspace && peer.profileId || peer.id
+const people = () => {
+  const online = new Map()
+  for (const peer of clients.values()) {
+    if (!peer.joined) continue
+    const id = personId(peer)
+    const {name,emoji,color,cursor,message,messageAt,address} = peer
+    online.set(id,{id,name,emoji,color,cursor,message,messageAt,...(workspace?{address}:{})})
+  }
+  return [...online.values()]
+}
 const settings = (overrides = {}) => ({ rooms: Object.fromEntries(ROOM_IDS.map(key => [key, { selectedIds: rooms[key].selectedIds, radiusKm: rooms[key].radiusKm, randomMode: rooms[key].randomMode, angle: rooms[key].angle, completedWheel: rooms[key].completedWheel, activeSpin: rooms[key].spin, ...overrides[key] }])) })
 // Lunch aliases let already-open clients reconnect during this update.
 const withActor = row => row && { ...row, actor: profiles.current(row.actor) }
@@ -151,20 +162,26 @@ async function handleRequest(req, res) {
       rows.push(...catalog.filter(r=>!r.sourceId||!sourceLookup.has(r.sourceId)).map(r=>({...r,registered:true})))
       rows=rows.filter(r=>(room==='all'||r.room===room||placeRooms(r).includes(room))&&(distanceKm(r)===null||distanceKm(r)<=radius)&&(!query||[r.name,r.address,r.category].some(v=>String(v||'').toLowerCase().includes(query))))
       const visibility=url.searchParams.get('visibility'),category=url.searchParams.get('category')
-      if(category)rows=rows.filter(r=>r.category===category)
+      if(category)rows=rows.filter(r=>sourceLookup.get(r.sourceId)?.category===category)
       if(visibility==='visible')rows=rows.filter(r=>r.registered&&!r.excluded)
       if(visibility==='hidden')rows=rows.filter(r=>!r.registered||r.excluded)
       if(url.pathname.endsWith('/map'))return res.end(JSON.stringify(rows.filter(r=>distanceKm(r)!==null).map(r=>({id:r.id,name:r.name,lat:r.lat,lng:r.lng,excluded:!r.registered||r.excluded}))))
       rows.sort((a,b)=>(distanceKm(a)??Infinity)-(distanceKm(b)??Infinity)||a.name.localeCompare(b.name,'ko'))
       const page=Math.max(1,Math.floor(Number(url.searchParams.get('page'))||1)),pageSize=40
-      return res.end(JSON.stringify({rows:rows.slice((page-1)*pageSize,page*pageSize).map(r=>({...r,distanceKm:distanceKm(r)})),total:rows.length,page,pageSize,categories:[...new Set(sourceIndex.places.map(r=>r.category))].sort(),sourceStatus:sourceStatus()}))
+      const pageRows=rows.slice((page-1)*pageSize,page*pageSize)
+      const originals={}
+      for(const row of pageRows){
+        const source=sourceLookup.get(row.sourceId)
+        if(source) originals[row.sourceId]={name:source.category,code:source.categoryCode}
+      }
+      return res.end(JSON.stringify({originals,rows:pageRows.map(r=>({...r,distanceKm:distanceKm(r)})),total:rows.length,page,pageSize,categories:[...new Set(sourceIndex.places.map(r=>r.category))].sort(),sourceStatus:sourceStatus()}))
     }
     res.statusCode=404;res.end()
   } catch (e) { console.error(e); res.statusCode = 500; res.end('서버 오류') }
 }
 function leave(ws,p) { clients.delete(ws); broadcast('people', { people: people() }) }
 function newPeer(req) {
-  return { connectedAt:Date.now(),...describeAgent(req.headers['user-agent']),historyRecorded:false,ip: normalizeIp(req.socket.remoteAddress), id: randomUUID(), name: `친구 ${randomInt(10, 100)}`, emoji: EMOJIS[randomInt(EMOJIS.length)], color: ['#e8553d','#3fa796','#4f86c6','#9a6ad1'][clients.size % 4], cursor: null, joined: false, message: '', messageAt: 0, lastCursor: 0, lastChat: 0, budget: 0, budgetAt: Date.now(), alive: true }
+  return { connectedAt:Date.now(),...describeAgent(req.headers['user-agent']),historyRecorded:false,ip: normalizeIp(req.socket.remoteAddress), id: randomUUID(), name: snackName(new Set(Object.values(profiles.entries).map(p=>p.name))), emoji: EMOJIS[randomInt(EMOJIS.length)], color: ['#e8553d','#3fa796','#4f86c6','#9a6ad1'][clients.size % 4], cursor: null, joined: false, message: '', messageAt: 0, lastCursor: 0, lastChat: 0, budget: 0, budgetAt: Date.now(), alive: true }
 }
 async function handleMessage(ws,p,raw,joinTimeout) {
     try {
@@ -177,7 +194,15 @@ async function handleMessage(ws,p,raw,joinTimeout) {
       if (m.type === 'join' || m.type === 'profile') {
         if (m.type === 'profile' && !p.joined) return
         let identity
-        try { identity = await profiles.resolve(p.ip, m, p, m.type === 'profile') }
+        try {
+          const known = profiles.entries[p.ip]
+          const previous = known?.name || m.name || ''
+          const legacy = /^친구 [0-9]{2}$/.test(previous) && !known?.customName
+          const used = new Set(Object.entries(profiles.entries).filter(([key])=>key!==p.ip).map(([,v])=>v.name))
+          if (m.type === 'join' && (legacy || (!known && (!previous || (snackNames.includes(previous) && used.has(previous)))))) {
+            identity = await profiles.resolve(p.ip, {...m, name:snackName(used)}, p, true)
+          } else identity = await profiles.resolve(p.ip, m, p, m.type === 'profile')
+        }
         catch (e) { storageError(e); identity = { name: p.name, emoji: p.emoji } }
         if (ws.readyState !== WebSocket.OPEN) return
         p.joined = true; clearTimeout(joinTimeout)
@@ -202,7 +227,7 @@ async function handleMessage(ws,p,raw,joinTimeout) {
         const id = typeof m.requestId === 'string' ? m.requestId.slice(0,80) : ''
         if (!id || requests.has('chat:' + id)) return
         p.lastChat = now; requests.set('chat:' + id, now)
-        const row = { id: randomUUID(), text, at: now, personId: p.id, profileId: p.profileId, name: p.name, emoji: p.emoji, color: p.color }
+        const row = { id: randomUUID(), text, at: now, personId: personId(p), profileId: p.profileId, name: p.name, emoji: p.emoji, color: p.color }
         await mutate(async () => { try {
           await store.append('chat', row); row.sequence=chats.length; chats.push(row)
           try { await profiles.rememberMessage(p.ip, text, now) } catch(e) { storageError(e) }

@@ -88,7 +88,16 @@ const formatTime = at => new Date(at).toLocaleString('ko-KR', {
     <section class="records-section chat-section" aria-labelledby="shared-chat-heading">
       <header class="records-heading">
         <div><span class="section-icon" aria-hidden="true">💬</span><h2 id="shared-chat-heading">자유 대화방</h2></div>
-        <span class="chat-presence"><i :class="{ online: connected }"></i>{{ connected ? `${state.people.length}명 접속 중` : '연결 중…' }}</span>
+        <button type="button" class="chat-presence" popovertarget="online-people" :disabled="!connected"><i :class="{ online: connected }"></i>{{ connected ? `${state.people.length}명 접속 중` : '연결 중…' }} <span aria-hidden="true">⌄</span></button>
+        <section popover id="online-people" aria-label="접속자 정보" @keydown.esc.stop>
+          <header><strong>접속 중 · {{ state.people.length }}명</strong>
+            <button type="button" popovertarget="online-people" popovertargetaction="hide" aria-label="닫기">×</button>
+          </header>
+          <div v-for="p in state.people" :key="p.id">
+            <span>{{ p.emoji }} {{ p.name }}{{ p.id === selfId ? ' (나)' : '' }}</span>
+            <small>IP {{ p.address || '—' }}</small>
+          </div>
+        </section>
       </header>
       <div class="record-people" aria-label="접속자"><span v-for="p in state.people" :key="p.id" :title="p.name">{{ p.emoji }} <small>{{ p.name }}{{ p.id === selfId ? ' (나)' : '' }}</small></span></div>
       <div ref="chatBox" class="record-scroll chat-scroll" @scroll="timeline.scroll('chat')">
