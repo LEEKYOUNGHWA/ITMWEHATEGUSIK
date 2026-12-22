@@ -3,12 +3,12 @@ import { createEngine } from './engine.mjs'
 
 // Evaluate one command on an isolated revision. Publish only after CAS succeeds.
 export async function evaluate(state, command, host, storage) {
-  const files = state.files ??= {}
+  const records = state.records ??= {}
   const clients = new Map(), deliveries = new Map()
   const store = {
-    files, async set(name,value) { files[name] = structuredClone(value) },
-    async append(name,value) { (files[name] ??= []).push(structuredClone(value)) },
-    async replaceLines(name,rows) { files[name] = structuredClone(rows) }
+    records, get: (name,fallback)=>records[name]??fallback, async set(name,value) { records[name] = structuredClone(value) },
+    async append(name,value) { (records[name] ??= []).push(structuredClone(value)) },
+    async replaceLines(name,rows) { records[name] = structuredClone(rows) }
   }
   function attach(peer) {
     const socket = { readyState: 1, send(raw) {
@@ -26,7 +26,7 @@ export async function evaluate(state, command, host, storage) {
     const conn = attach(p)
     if (p.id === command.id && p.host === host) { socket=conn; peer=p }
   }
-  const engine = await createEngine({files,store,clients,requests:state.requests,version:state.version,
+  const engine = await createEngine({records,store,clients,requests:state.requests,version:state.version,
     workspace:state.workspace,nearby:storage?.nearby})
   let response
   if (command.http) {

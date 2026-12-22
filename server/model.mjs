@@ -1,5 +1,4 @@
-import { readFile, writeFile, mkdir, appendFile, rename } from 'node:fs/promises'
-import path from 'node:path'
+import { readFile } from 'node:fs/promises'
 import { randomUUID, randomInt } from 'node:crypto'
 
 import { EMOJIS } from '../shared/emojis.mjs'
@@ -27,24 +26,6 @@ export function validateRestaurants(rows) {
     return clean
   })
 }
-export async function readLines(file) {
-  let contents
-  try { contents = await readFile(file, 'utf8') } catch (e) { if (e.code === 'ENOENT') return []; throw e }
-  const lines = contents.trimEnd().split('\n').filter(Boolean)
-  const rows = []
-  for (let i = 0; i < lines.length; i++) {
-    try { rows.push(json(lines[i])) } catch (e) { throw new Error(`${file} ${i + 1}행 JSON 오류. 파일을 복구한 후 재시작하세요: ${e.message}`) }
-  }
-  return rows
-}
-export class Store {
-  constructor(directory) { this.directory = directory; this.queue = Promise.resolve() }
-  async init() { await mkdir(this.directory, { recursive: true }) }
-  run(operation) { const result = this.queue.then(operation); this.queue = result.catch(() => {}); return result }
-  set(name, value) { return this.run(async () => { const file = path.join(this.directory, name); const temp = file + '.tmp'; await writeFile(temp, JSON.stringify(value, null, 2) + '\n', 'utf8'); await rename(temp, file) }) }
-  append(name, value) { return this.run(() => appendFile(path.join(this.directory, name), JSON.stringify(value) + '\n', 'utf8')) }
-  replaceLines(name, rows) { return this.run(async () => { const file = path.join(this.directory, name), temp = file + '.tmp'; await writeFile(temp, rows.map(row => JSON.stringify(row)).join('\n') + '\n', 'utf8'); await rename(temp, file) }) }
-}
 export function createSpin(ids, angle, actor, duration = 4200) {
   const winnerIndex = randomInt(ids.length)
   const step = TAU / ids.length
@@ -66,14 +47,14 @@ export class IpProfiles {
     this.idsAdded = false
     for (const [ip, profile] of Object.entries(entries)) {
       if (!profile || typeof profile.name !== 'string' || !profile.name.trim() || !EMOJIS.includes(profile.emoji)) throw new Error('profiles.json: 잘못된 프로필 ' + ip)
-      // Older profiles.json files have no id; chats and spins link to the profile through it.
+      // Older profiles.json records have no id; chats and spins link to the profile through it.
       if (typeof profile.id !== 'string' || !profile.id) { profile.id = randomUUID(); this.idsAdded = true }
     }
     this.store = store
     this.entries = entries
     this.queue = Promise.resolve()
   }
-  persistIds() { if (!this.idsAdded) return; this.idsAdded = false; return this.store.set('profiles.json', this.entries) }
+  persistIds() { if (!this.idsAdded) return; this.idsAdded = false; return this.store.set('profiles', this.entries) }
   // Replace the name/emoji saved on a chat or spin row with the profile's current one.
   current(row) {
     const profile = row?.profileId && Object.values(this.entries).find(p => p.id === row.profileId)
@@ -91,7 +72,7 @@ export class IpProfiles {
       if (known && known.name === name && known.emoji === emoji) return known
       const profile = { ...known, id: known?.id || randomUUID(), name, emoji, updatedAt: new Date().toISOString() }
       const next = { ...this.entries, [key]: profile }
-      await this.store.set('profiles.json', next)
+      await this.store.set('profiles', next)
       this.entries = next
       return profile
     })
@@ -103,7 +84,7 @@ export class IpProfiles {
       const key = normalizeIp(ip), known = this.entries[key]
       if (!known) return
       const next = { ...this.entries, [key]: { ...known, lastMessage: message, lastMessageAt: at } }
-      await this.store.set('profiles.json', next)
+      await this.store.set('profiles', next)
       this.entries = next
     })
     this.queue = result.catch(() => {})
@@ -114,7 +95,7 @@ export class IpProfiles {
       const key = normalizeIp(ip), known = this.entries[key]
       if (!known) throw new Error('사용자 정보를 찾을 수 없습니다.')
       const next = { ...this.entries, [key]: { ...known, theme } }
-      await this.store.set('profiles.json', next)
+      await this.store.set('profiles', next)
       this.entries = next
       return next[key]
     })

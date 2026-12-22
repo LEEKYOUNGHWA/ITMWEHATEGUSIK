@@ -13,7 +13,7 @@ export function parseCsvRecord(s){
   for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'){if(quoted&&s[i+1]==='"'){value+='"';i++}else quoted=!quoted}else if(c===','&&!quoted){fields.push(value);value=''}else value+=c}
   if(quoted)return null;fields.push(value);return fields
 }
-export async function importSource(file,categoryFile,{citywide=false}={}){
+export async function importSource(file,categoryFile,{citywide=false,city='서울특별시'}={}){
   const before=await stat(file),categories=await readJson(categoryFile)
   if(!Array.isArray(categories.coffee)||!Array.isArray(categories.lunch))throw new Error('업종 설정 파일을 확인하세요.')
   const input=createReadStream(file),hash=createHash('sha256')
@@ -27,7 +27,7 @@ export async function importSource(file,categoryFile,{citywide=false}={}){
       pending+=(pending?'\n':'')+line
       if(pending.length>1000000)throw new Error('CSV 따옴표 또는 행 길이를 확인하세요.')
       const fields=parseCsvRecord(pending);if(!fields)continue;pending=''
-      if(!columns){columns=Object.fromEntries(fields.map((k,i)=>[k,i]));if(required.some(k=>columns[k]===undefined))throw new Error('UTF-8 서울 CSV의 필수 열이 없습니다.');continue}
+      if(!columns){columns=Object.fromEntries(fields.map((k,i)=>[k,i]));if(required.some(k=>columns[k]===undefined))throw new Error('UTF-8 CSV의 필수 열이 없습니다.');continue}
       if(fields.length===1&&!fields[0])continue
       if(fields.length!==Object.keys(columns).length)throw new Error((rows+2)+'행 열 개수가 맞지 않습니다.')
       rows++;const get=k=>fields[columns[k]]
@@ -35,7 +35,7 @@ export async function importSource(file,categoryFile,{citywide=false}={}){
       const lat=Number(get('위도')),lng=Number(get('경도'))
       if(!get('위도')||!get('경도')||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){invalidCoordinates++;continue}
       const distance=distanceKm({lat,lng});if(!citywide&&distance>2)continue
-      if(citywide && columns['시도명']!==undefined && get('시도명')!=='서울특별시')continue
+      if(citywide && columns['시도명']!==undefined && get('시도명')!==city)continue
       const sourceId=get('상가업소번호'),name=get('상호명'),branch=get('지점명'),code=get('상권업종소분류코드')
       if(!sourceId||!name||ids.has(sourceId))throw new Error('업소번호/이름 누락 또는 중복: '+sourceId)
       ids.add(sourceId)
@@ -43,7 +43,7 @@ export async function importSource(file,categoryFile,{citywide=false}={}){
       places.push({id:'source_'+sourceId,sourceId,name:fullName,room:rooms[0]||null,rooms,categoryCode:code,category:get('상권업종소분류명'),address:get('도로명주소'),lat,lng,distanceKm:distance})
     }
     if(pending)throw new Error('마지막 행의 따옴표가 닫히지 않았습니다.')
-    if(!rows||!places.length)throw new Error('주변 음식업 데이터가 없습니다. 서울 CSV인지 확인하세요.')
+    if(!rows||!places.length)throw new Error('주변 음식업 데이터가 없습니다. 대상 지역 CSV인지 확인하세요.')
     const after=await stat(file)
     if(before.size!==after.size||before.mtimeMs!==after.mtimeMs)throw new Error('읽는 도중 원본이 변경됐습니다. 복사가 끝나면 다시 적용하세요.')
     places.sort((a,b)=>a.distanceKm-b.distanceKm)

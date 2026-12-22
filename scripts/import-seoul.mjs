@@ -1,13 +1,16 @@
 import {importSource} from '../server/source.mjs'
 import {createClient} from '@supabase/supabase-js'
 import {setTimeout as sleep} from 'node:timers/promises'
-const [file,flag]=process.argv.slice(2)
-if(!file) throw Error('Provide a Seoul CSV file path')
-const {places,metadata}=await importSource(file,'config/source-categories.json',{citywide:true})
-if(places.length<50000)throw Error('Not a full Seoul dataset')
+const [file,flag,region='seoul']=process.argv.slice(2)
+if(!['seoul','busan'].includes(region))throw Error('Expected seoul or busan')
+const city=region==='busan'?'부산광역시':'서울특별시'
+if(!file) throw Error('Provide a regional CSV file path')
+const {places,metadata}=await importSource(file,'config/source-categories.json',{citywide:true,city})
+metadata.region=region
+if(places.length<50000)throw Error('Not a full regional dataset')
 console.log(metadata)
-if(flag!=='--publish')process.exit(0)
-const db=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SECRET_KEY)
+if(!['--publish','--dev'].includes(flag))process.exit(0)
+const db=flag==='--dev'?await (await import('./dev-db.mjs')).devClient():createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SECRET_KEY)
 const batch=metadata.sha256
 const pageSize=1000
 let offset=0

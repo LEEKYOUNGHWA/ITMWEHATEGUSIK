@@ -2,7 +2,7 @@ import http from 'node:http'
 import {cloudServer} from './cloud-server.mjs'
 import {cleanLocation,LOCATIONS} from '../shared/places.mjs'
 
-const reserved=new Set(['api','assets','settings','profile','places','christmas','tree','server','config','data','src','tests','scripts','dist','public'])
+const reserved=new Set(['api','design','assets','settings','profile','places','christmas','tree','server','config','data','src','tests','scripts','dist','public'])
 export const validSlug=slug=>typeof slug==='string'&&/^[a-z0-9][a-z0-9-]{0,39}$/.test(slug)&&!reserved.has(slug)
 export function workspaceServer(spaces,db=null,frontend=null) {
   const running=new Map()

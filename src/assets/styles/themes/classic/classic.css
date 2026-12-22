@@ -159,7 +159,7 @@
 .lunch-app .shared-stage{padding:18px 24px;overflow:visible;z-index:2}
 .lunch-app .wheel-card{position:sticky;top:calc(var(--header-height) + 18px);display:grid;grid-template-columns:minmax(0,1fr);gap:18px;width:var(--floating-width);max-width:100%;height:calc(100dvh - var(--header-height) - 36px);max-height:calc(100dvh - var(--header-height) - 36px);padding:18px;border-radius:22px;text-align:center}
 .lunch-app .wheel-card.expanded{grid-template-columns:calc(var(--wheel-width) - 38px) minmax(0,1fr)}
-.wheel-main{min-width:0;min-height:0;height:100%;display:grid;grid-template-rows:auto auto auto minmax(90px,1fr) auto auto;gap:8px;overflow:auto;scrollbar-width:thin}
+.wheel-main{min-width:0;min-height:0;height:100%;display:grid;grid-template-rows:auto auto minmax(90px,1fr) auto auto;gap:8px;overflow:auto;scrollbar-width:thin}
 .wheel-main .eyebrow{font-size:9px}
 .wheel-main h1{font-size:24px;margin:0}
 .wheel-main .subtitle{font-size:11px;margin:0}

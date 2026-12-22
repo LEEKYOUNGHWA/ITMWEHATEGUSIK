@@ -3,7 +3,6 @@ import { inject } from 'vue'
 const { state, theme, themeSaving, themeError, selectTheme, connected, notify } = inject('workspace', {})
 import AvatarMenu from './AvatarMenu.vue'
 import { ROOM_VIEWS } from './composables/useWorkspaceLayout.js'
-const viewOptions=[...ROOM_VIEWS,{id:'christmas',label:'트리방',icon:'🎄'}]
 defineProps(['isHome', 'profile', 'activeView'])
 const emit = defineEmits(['choose-view'])
 
@@ -18,7 +17,7 @@ async function toggleTheme() {
       <a class="site-title" href="/" title="방 선택 화면으로" aria-label="모임방 목록으로"><span class="brand-building" aria-hidden="true">🏠</span><span class="brand-copy"><b>{{state.workspace?.name || "돌림판"}}</b></span></a>
 
 
-      <nav v-if="isHome" class="room-tabs" aria-label="모임방 선택"><button v-for="view in viewOptions" :key="view.id" :class="{active:activeView===view.id}" :aria-current="activeView===view.id?'page':undefined" @click="emit('choose-view', view.id)">{{view.icon}} {{view.label}}</button></nav>
+      <nav v-if="isHome" class="room-tabs" aria-label="모임방 선택"><button v-for="view in ROOM_VIEWS" :key="view.id" :class="{active:activeView===view.id}" :aria-current="activeView===view.id?'page':undefined" @click="emit('choose-view', view.id)">{{view.icon}} {{view.label}}</button></nav>
 
       <div class="header-actions">
         <button class="header-theme-toggle" type="button" role="switch" aria-label="레트로 테마" :aria-checked="theme === 'retro'" :aria-busy="themeSaving" :disabled="themeSaving || !connected" :title="`${theme === 'classic' ? '레트로' : '클래식'} 테마로 전환`" @click="toggleTheme">

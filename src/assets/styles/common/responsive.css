@@ -38,10 +38,9 @@
   }
   .lunch-app.lunch-app .radius-toolbar label { font-size:11px; }
   .lunch-app.lunch-app .radius-toolbar input { flex:1 1 70px; min-width:40px; width:0; }
-  .lunch-app.lunch-app .radius-toolbar small { flex:0 0 100%; text-align:left; font-size:10px; }
   .lunch-app.lunch-app .wheel-card,
   .lunch-app.lunch-app .wheel-card.expanded {
-    position:fixed; top:calc(var(--header-height) + 84px); left:0; right:auto;
+    position:fixed; top:calc(var(--header-height) + 64px); left:0; right:auto;
     bottom:calc(68px + env(safe-area-inset-bottom,0px));
     display:grid; grid-template-columns:minmax(0,1fr); gap:0;
     width:var(--mobile-drawer-width); max-width:none; min-width:0; height:auto; max-height:none;
@@ -49,10 +48,11 @@
     left:10px; border-radius:16px;
   }
   .lunch-app.lunch-app .wheel-main {
-    display:grid; grid-template-rows:auto auto auto minmax(110px,1fr) auto auto;
+    display:grid; grid-template-rows:auto auto minmax(110px,1fr) auto auto;
     gap:7px; height:100%; min-height:0; min-width:0; overflow:auto;
     padding:0; overscroll-behavior:contain;
   }
+  [data-theme="retro"] .lunch-app.lunch-app .wheel-main { grid-template-rows:auto minmax(110px,1fr) auto auto; }
   .lunch-app.lunch-app .wheel-window-heading { display:none; }
   .lunch-app.lunch-app .wheel-main h1 { font-size:22px; margin:0; }
   .lunch-app.lunch-app .wheel-main .subtitle { font-size:11px; margin:0; }
@@ -72,7 +72,7 @@
   .lunch-app.lunch-app .candidate-settings { position:absolute; inset:10px 44px 10px 10px; width:auto; height:auto; max-height:none; padding:12px; overflow:auto; z-index:3; background:var(--card); border:1px solid var(--line); }
   .lunch-app.lunch-app .side-panel,
   .lunch-app.lunch-app .side-panel.open {
-    position:fixed; top:calc(var(--header-height) + 84px); left:auto; right:0;
+    position:fixed; top:calc(var(--header-height) + 64px); left:auto; right:0;
     bottom:calc(68px + env(safe-area-inset-bottom,0px));
     width:var(--mobile-drawer-width); height:auto; min-width:0; max-width:none; max-height:none;
     margin:0; display:flex; overflow:hidden; z-index:1200;
@@ -150,6 +150,6 @@
 }
 
 @media (max-width:760px) and (max-height:650px) {
-  .lunch-app.lunch-app .wheel-main { grid-template-rows:auto auto auto 140px auto auto; }
+  .lunch-app.lunch-app .wheel-main { grid-template-rows:auto auto 140px auto auto; }
   .lunch-app.lunch-app .records-stack { grid-template-rows:minmax(80px,35fr) minmax(160px,65fr); overflow:auto; }
 }

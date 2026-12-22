@@ -1,5 +1,3 @@
-import path from 'node:path'
-import { readJson } from './model.mjs'
 
 export const RETENTION_DAYS = 30
 export const CONNECTION_LIMIT = 100
@@ -21,7 +19,7 @@ export class ConnectionHistory {
   static async open(store) {
     const history=new ConnectionHistory(store)
     try {
-      const entries=store.files ? store.files['connections.json'] ?? {} : await readJson(path.join(store.directory,'connections.json'),{})
+      const entries=await store.get('connections',{})
       if(!entries||typeof entries!=='object'||Array.isArray(entries)||Object.values(entries).some(rows=>!Array.isArray(rows)))throw new Error('잘못된 접속 이력 파일')
       history.entries=entries
       await history.prune()
@@ -43,13 +41,13 @@ export class ConnectionHistory {
       const rows=this.entries[profileId]||[]
       if(rows.some(row=>row.id===id))return
       const next=this.trim({...this.entries,[profileId]:[...rows,{id,ip,connectedAt,browser,os}]})
-      await this.store.set('connections.json',next);this.entries=next
+      await this.store.set('connections',next);this.entries=next
     })
   }
   prune() {
     return this.run(async()=>{
       const next=this.trim(this.entries)
-      if(JSON.stringify(next)!==JSON.stringify(this.entries)){await this.store.set('connections.json',next);this.entries=next}
+      if(JSON.stringify(next)!==JSON.stringify(this.entries)){await this.store.set('connections',next);this.entries=next}
     })
   }
   async list(profileId) {

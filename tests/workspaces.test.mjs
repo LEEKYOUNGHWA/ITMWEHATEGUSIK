@@ -1,24 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtemp,rm} from 'node:fs/promises'
-import {tmpdir} from 'node:os'
-import path from 'node:path'
 import {once} from 'node:events'
 import {WebSocket} from 'ws'
 import {workspaceServer,validSlug} from '../server/workspaces.mjs'
-import {localSpaces} from '../server/local-spaces.mjs'
+import {memorySpaces} from './memory-spaces.mjs'
 import {split,combine,delta} from '../server/relations.mjs'
 import {LOCATIONS} from '../shared/places.mjs'
-import {invitationText} from '../shared/christmas.mjs'
 
-test('rooms have safe URLs, scoped invitations and isolated shared locations', {timeout:15000}, async t=>{
+test('rooms have safe URLs, scoped sessions and isolated shared locations', {timeout:15000}, async t=>{
   for(const name of ['api','../abc','a b','profile','A',''])assert.equal(validSlug(name),false)
-  assert.ok(invitationText('hi','https://example.org','/team').includes('https://example.org/team/tree'))
-  const dir=await mkdtemp(path.join(tmpdir(),'itm-workspace-'))
   const source=async center=>({metadata:{count:3},places:[0,1,2].map(i=>({
     id:'source_'+i,sourceId:String(i),room:'dinner',rooms:['dinner'],name:center.name+i,lat:center.lat,lng:center.lng
   }))})
-  const server=workspaceServer(await localSpaces(dir,source))
+  const spaces=await memorySpaces(source)
+  const server=workspaceServer(spaces)
   const clients=[]
   t.after(async()=>{
     await Promise.all(clients.map(async ws=>{
@@ -34,7 +29,6 @@ test('rooms have safe URLs, scoped invitations and isolated shared locations', {
     }
     server.closeAllConnections()
     server.close()
-    await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100})
   })
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
@@ -58,11 +52,11 @@ test('rooms have safe URLs, scoped invitations and isolated shared locations', {
   assert.deepEqual(pinned.workspace.locations,[marker])
   assert.equal(pinned.rooms.dinner.poolSize,3)
   assert.deepEqual((await read('anguk')).workspace.location,LOCATIONS[1])
-  const pinnedStore=await (await localSpaces(dir,source)).open('map-pin')
+  const pinnedStore=await spaces.open('map-pin')
   assert.deepEqual((await pinnedStore.read()).state.workspace.location,marker)
   async function join(slug,name){
     const r=await fetch(origin+'/api/session')
-    const ws=new WebSocket(origin.replace('http','ws')+'/api/ws?space='+slug,{origin,headers:{cookie:r.headers.get('set-cookie').split(';')[0]}})
+    const ws=new WebSocket(origin.replace('http','ws')+'/api/ws?space='+slug,{origin,headers:{'x-vercel-forwarded-for':'192.0.2.10',cookie:r.headers.get('set-cookie').split(';')[0]}})
     clients.push(ws)
     const send=m=>ws.send(JSON.stringify(m))
     const wait=type=>new Promise(resolve=>{
@@ -76,7 +70,10 @@ test('rooms have safe URLs, scoped invitations and isolated shared locations', {
   }
   const a=await join('itm','A'),b=await join('gangseo','B'),c=await join('team','C')
   assert.equal(c.hello.people.length,1)
-  assert.equal(b.hello.people[0].address,'127.0.0.1')
+  const expectedIp=process.env.VERCEL==='1'?'192.0.2.10':'127.0.0.1'
+  assert.deepEqual(b.hello.people.map(p=>p.address),[expectedIp,expectedIp])
+  assert.equal(new Set(b.hello.people.map(p=>p.id)).size,2)
+  assert.equal((await (await fetch(origin+'/api/health',{headers:{'X-Wheel-Space':'gangseo'}})).json()).online,2)
   assert.notEqual(a.hello.self.profileId,b.hello.self.profileId)
   a.send({type:'location',location:LOCATIONS[1]})
   assert.match((await a.wait('error')).message,/변경할 수 없어요/)
@@ -97,14 +94,14 @@ test('rooms have safe URLs, scoped invitations and isolated shared locations', {
   assert.match((await a.wait('error')).message,/변경할 수 없어요/)
   assert.equal((await read('itm')).history.length,1)
   assert.equal((await read('team')).history.length,0)
-  const restored=await (await localSpaces(dir,source)).open('itm')
+  const restored=await spaces.open('itm')
   const current=(await restored.read()).state
   assert.equal(current.workspace.location.name,'강서타워')
-  assert.equal(current.files['history.jsonl'][0].id,done.result.id)
-  assert.equal(current.files['chat.jsonl'][0].text,'test')
-  assert.equal(Object.keys(current.files['profiles.json']).length,2)
-  assert.deepEqual(combine(split(current)).files,current.files)
+  assert.equal(current.records['history'][0].id,done.result.id)
+  assert.equal(current.records['chat'][0].text,'test')
+  assert.equal(Object.keys(current.records['profiles']).length,2)
+  assert.deepEqual(combine(split(current)).records,current.records)
   const changed=structuredClone(current)
-  changed.files['chat.jsonl'][0].text='new'
+  changed.records['chat'][0].text='new'
   assert.deepEqual(Object.keys(delta(current,changed)),['meta','chat_messages'])
 })

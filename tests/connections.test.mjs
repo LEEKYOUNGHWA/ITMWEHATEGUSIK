@@ -1,10 +1,11 @@
+import {Store, readLines} from './fixture-store.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { ConnectionHistory, describeAgent } from '../server/connections.mjs'
-import { Store } from '../server/model.mjs'
+import { } from '../server/model.mjs'
 
 test('접속 환경은 Edge·Chrome·Firefox·Safari와 운영체제를 구분한다',()=>{
   assert.deepEqual(describeAgent('Mozilla Windows Chrome/130.0 Edg/130.1'),{browser:'Edge 130.1',os:'Windows'})

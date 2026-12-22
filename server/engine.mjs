@@ -1,39 +1,27 @@
-import http from 'node:http'
-import { readFile, mkdir, writeFile, access } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { randomUUID, randomInt } from 'node:crypto'
-import { WebSocketServer, WebSocket } from 'ws'
-import { Store, readJson, readLines, loadRestaurants, validateRestaurants, createSpin, EMOJIS, TAU, IpProfiles, normalizeIp, ROOM_IDS } from './model.mjs'
+import { WebSocket } from 'ws'
+import { readJson, validateRestaurants, createSpin, EMOJIS, TAU, IpProfiles, normalizeIp, ROOM_IDS } from './model.mjs'
 
 import { distanceKm as distanceFrom, validRadius } from '../shared/places.mjs'
-import { importInWorker } from './source.mjs'
 import { roomsForPlace, placeRooms, roomNames, roomInfo } from '../shared/rooms.mjs'
 import { validateSharing } from '../shared/sharing.mjs'
 import { pageRecords } from '../shared/timeline.mjs'
 import { ConnectionHistory, describeAgent } from './connections.mjs'
 import { handleAccount } from './account-http.mjs'
 import { handleChat } from './chat-http.mjs'
-import { createChristmas } from './christmas.mjs'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export async function createEngine(cloud) {
-const dataDir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(root, 'data')
-const catalogFile = path.resolve(process.env.RESTAURANTS_FILE || path.join(dataDir, 'restaurants.json'))
-if (!cloud) {
-await mkdir(path.dirname(catalogFile),{recursive:true})
-try { await access(catalogFile) } catch(e) { if(e.code!=='ENOENT')throw e; const seed=await loadRestaurants(path.join(root,'config/restaurants.json')); await writeFile(catalogFile,JSON.stringify(seed,null,2)+'\n',{encoding:'utf8',flag:'wx'}) }
- }
-let restaurants = cloud?.files['restaurants.json'] ? validateRestaurants(cloud.files['restaurants.json']) : await loadRestaurants(cloud ? path.join(root,'config/restaurants.json') : catalogFile)
-const catalogStore = cloud?.store ?? new Store(path.dirname(catalogFile))
-const store = cloud?.store ?? new Store(dataDir)
-if (!cloud) await store.init()
-const readData = (name, fallback) => cloud ? cloud.files[name] ?? fallback : readJson(path.join(dataDir,name),fallback)
-const lines = name => cloud ? cloud.files[name] ?? [] : readLines(path.join(dataDir,name))
+const {store}=cloud
+const readData=(name,fallback)=>cloud.records[name]??fallback
+const lines=name=>readData(name,[])
+let restaurants=validateRestaurants(readData('restaurants',[]))
 const workspace=cloud?.workspace
 const distanceKm=p=>distanceFrom(p,workspace?.location)
 const eligible=(p,radius,includeHidden=false)=>!p.sourceMissing&&(includeHidden||!p.excluded)&&distanceKm(p)!==null&&distanceKm(p)<=radius
-let sourceIndex = workspace ? await cloud.nearby(workspace.location) : await readData('source-index.json', { metadata: null, places: [] })
+let sourceIndex = workspace ? await cloud.nearby(workspace.location) : await readData('source-index', { metadata: null, places: [] })
 let sourceBusy = false
 let sourceLookup = new Map(sourceIndex.places.map(p => [p.sourceId, p]))
 const categoryFile = path.join(root, 'config/source-categories.json')
@@ -43,14 +31,12 @@ const sourceCategories = await readJson(categoryFile, {})
 const classifySource = index => ({ ...index, places: index.places.map(r => { if (!r.categoryCode) return r; const rooms = roomsForPlace(r, sourceCategories); return { ...r, room: rooms[0] || null, rooms } }) })
 if(!workspace) sourceIndex = classifySource(sourceIndex)
 sourceLookup = new Map(sourceIndex.places.map(p => [p.sourceId, p]))
-const saved = await readData('settings.json', {})
-const profiles = new IpProfiles(store, await readData('profiles.json', {}))
+const saved = await readData('settings', {})
+const profiles = new IpProfiles(store, await readData('profiles', {}))
 await profiles.persistIds()
 const connections=await ConnectionHistory.open(store)
-const connectionCleanup=cloud ? null : setInterval(()=>connections.prune().catch(error=>console.error('접속 이력 정리 실패:',error.message)),86400000)
-connectionCleanup?.unref()
-const history = (await lines('history.jsonl')).map(h => ({ ...h, room: h.room || 'lunch' })).map((row, sequence) => ({...row, sequence}))
-const chats = (await lines('chat.jsonl')).map((row, sequence) => ({...row, sequence}))
+const history = (await lines('history')).map(h => ({ ...h, room: h.room || 'lunch' })).map((row, sequence) => ({...row, sequence}))
+const chats = (await lines('chat')).map((row, sequence) => ({...row, sequence}))
 const rooms = Object.fromEntries(ROOM_IDS.map(key => {
   const previous = saved.rooms?.[key] || (key === 'lunch' ? saved : {})
   const candidates = restaurants.filter(r => r.room === key)
@@ -64,16 +50,11 @@ const rooms = Object.fromEntries(ROOM_IDS.map(key => {
     lastResult: history.findLast(h => h.room === key) || null
   }]
 }))
-let catalogVersion = cloud?.version ?? 0, mutationQueue = Promise.resolve(), shuttingDown = false
-const clients = cloud?.clients ?? new Map(), requests = new Map(cloud?.requests), spinTimers = new Map()
-const port = Number(process.env.PORT || 3000)
-if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('PORT는 0~65535 정수여야 합니다.')
-const server = http.createServer()
-const wss = new WebSocketServer({ noServer: true, maxPayload: 16384 })
+let catalogVersion = cloud?.version ?? 0, mutationQueue = Promise.resolve()
+const clients = cloud?.clients ?? new Map(), requests = new Map(cloud?.requests)
 const send = (ws, type, payload) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type, ...payload })) }
 const broadcast = (type, payload, except) => { for (const ws of clients.keys()) if (ws !== except) send(ws, type, payload) }
 const people = () => [...clients.values()].filter(p => p.joined).map(({ id, name, emoji, color, cursor, message, messageAt, address }) => ({ id, name, emoji, color, cursor, message, messageAt, ...(workspace?{address}:{}) }))
-const christmas = await createChristmas({store,clients,send,mutate})
 const settings = (overrides = {}) => ({ rooms: Object.fromEntries(ROOM_IDS.map(key => [key, { selectedIds: rooms[key].selectedIds, radiusKm: rooms[key].radiusKm, randomMode: rooms[key].randomMode, angle: rooms[key].angle, completedWheel: rooms[key].completedWheel, activeSpin: rooms[key].spin, ...overrides[key] }])) })
 // Lunch aliases let already-open clients reconnect during this update.
 const withActor = row => row && { ...row, actor: profiles.current(row.actor) }
@@ -101,10 +82,9 @@ function publishProfile(ip,identity) {
   for(const peer of clients.values())if(peer.ip===ip&&peer.joined){peer.name=identity.name;peer.emoji=identity.emoji;if(identity.id)peer.profileId=identity.id}
   for(const [peerSocket,peer]of clients)if(peer.ip===ip&&peer.joined)send(peerSocket,'welcome',{self:{id:peer.id,profileId:peer.profileId,name:peer.name,emoji:peer.emoji},...snapshot()})
   broadcast('people',{people:people()});if(identity.id)broadcast('rename',{profileId:identity.id,name:identity.name,emoji:identity.emoji})
-  christmas.presence()
 }
 const error = (ws, message, requestId) => send(ws, 'error', { message, requestId })
-const diskError = e => { console.error('파일 저장 실패:', e); broadcast('error', { message: '파일 저장에 실패했습니다. 디스크 공간과 폴더 권한을 확인하세요.' }) }
+const storageError = e => { console.error('파일 저장 실패:', e); broadcast('error', { message: '파일 저장에 실패했습니다. 디스크 공간과 폴더 권한을 확인하세요.' }) }
 function mutate(operation) {
   const result = mutationQueue.then(operation)
   mutationQueue = result.catch(() => {})
@@ -116,24 +96,18 @@ async function finalizeSpin(key) {
   const restaurant = spin.restaurant || restaurants.find(r => r.id === spin.winnerId) || { id: spin.winnerId, name: '삭제된 후보' }
   const result = { ...(spin.location?{location:spin.location}:{}), sequence: history.length, id: spin.id, room: key, restaurantId: spin.winnerId, restaurant: { ...restaurant }, at: spin.startedAt + spin.duration, actor: spin.actor }
   try {
-    if (!history.some(r => r.id === spin.id)) { await store.append('history.jsonl', result); history.push(result) }
+    if (!history.some(r => r.id === spin.id)) { await store.append('history', result); history.push(result) }
     const angle = ((spin.endAngle % TAU) + TAU) % TAU
     const completedWheel = { spinId: spin.id, ids: [...spin.ids], restaurants: spin.restaurants || spin.ids.map(id => restaurants.find(r => r.id === id)).filter(Boolean), angle }
-    await store.set('settings.json', settings({ [key]: { angle, activeSpin: null, completedWheel } }))
+    await store.set('settings', settings({ [key]: { angle, activeSpin: null, completedWheel } }))
     state.completedWheel = completedWheel
     state.angle = angle; state.spin = null; state.lastResult = history.find(r => r.id === spin.id)
     broadcast('result', { room: key, result: withActor(state.lastResult), angle, completedWheel: state.completedWheel, serverNow: Date.now() })
-  } catch (e) { diskError(e); if (!cloud) spinTimers.set(key, setTimeout(() => mutate(() => finalizeSpin(key)), 3000)) }
+  } catch (e) { storageError(e) }
 }
 for (const key of ROOM_IDS) if (rooms[key].spin) {
   if (!Array.isArray(rooms[key].spin.ids) || !Number.isFinite(rooms[key].spin.endAngle)) throw new Error('settings.json의 진행 중 회전 정보가 잘못되었습니다.')
-  if (!cloud || Date.now() >= rooms[key].spin.startedAt + rooms[key].spin.duration) await finalizeSpin(key)
-}
-const dev = !cloud && process.argv.includes('--dev')
-let vite
-if (dev) {
-  const { createServer } = await import('vite')
-  vite = await createServer({ root, configLoader: 'native', configFile: path.join(root, 'vite.config.js'), server: { middlewareMode: true, hmr: { server } }, appType: 'custom' })
+  if (cloud.restore || Date.now() >= rooms[key].spin.startedAt + rooms[key].spin.duration) await finalizeSpin(key)
 }
 async function handleRequest(req, res) {
   try {
@@ -155,11 +129,11 @@ async function handleRequest(req, res) {
         return res.end(JSON.stringify(page))
       } catch(e) { res.statusCode=400; return res.end(JSON.stringify({error:e.message})) }
     }
-    if (url.pathname === '/api/health') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ ok: true, online: people().length, port: server.address()?.port, revision: process.env.APP_REVISION || null })) }
+    if (url.pathname === '/api/health') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ ok: true, online: people().length,  revision: process.env.APP_REVISION || null })) }
     if (url.pathname === '/api/sharing-config' || url.pathname.startsWith('/api/results/')) {
       res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json; charset=utf-8')
       if(req.method!=='GET'){res.statusCode=405;res.setHeader('Allow','GET');return res.end(JSON.stringify({error:'GET only'}))}
-      if(url.pathname==='/api/sharing-config')return res.end(JSON.stringify(validateSharing(await readData('sharing.json',{}))))
+      if(url.pathname==='/api/sharing-config')return res.end(JSON.stringify(validateSharing(await readData('sharing',{}))))
       let id
       try{id=decodeURIComponent(url.pathname.slice('/api/results/'.length))}catch{res.statusCode=400;return res.end(JSON.stringify({error:'Invalid result ID'}))}
       const result=history.find(row=>row.id===id)
@@ -185,38 +159,10 @@ async function handleRequest(req, res) {
       const page=Math.max(1,Math.floor(Number(url.searchParams.get('page'))||1)),pageSize=40
       return res.end(JSON.stringify({rows:rows.slice((page-1)*pageSize,page*pageSize).map(r=>({...r,distanceKm:distanceKm(r)})),total:rows.length,page,pageSize,categories:[...new Set(sourceIndex.places.map(r=>r.category))].sort(),sourceStatus:sourceStatus()}))
     }
-    if (cloud) { res.statusCode = 404; return res.end() }
-    if (/^\/(?:data|config|server|tests|scripts|node_modules\/\.cache)(?:\/|$)/.test(url.pathname) || url.pathname.includes('..') || /(?:^|\/)\.(?!vite)/.test(url.pathname) || ['/package.json','/pnpm-lock.yaml','/package-lock.json','/README.md','/vite.config.js'].includes(url.pathname)) { res.statusCode = 404; return res.end('Not found') }
-    const servePage = async () => {
-      if (dev) { const html = await vite.transformIndexHtml(req.url, await readFile(path.join(root, 'index.html'), 'utf8')); res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(html) }
-      else {
-        let file = ['/', '/profile', '/places', '/settings', '/christmas'].includes(url.pathname) ? 'index.html' : decodeURIComponent(url.pathname).slice(1)
-        const absolute = path.resolve(root, 'dist', file)
-        if (!absolute.startsWith(path.join(root, 'dist') + path.sep)) { res.statusCode = 404; return res.end() }
-        try { const contents = await readFile(absolute); const ext = path.extname(file); res.setHeader('Content-Type', ({ '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml', '.woff2':'font/woff2' })[ext] || 'application/octet-stream'); res.end(contents) } catch { res.statusCode = 404; res.end('npm run build 후 npm start를 실행하세요.') }
-      }
-    }
-    if (dev) vite.middlewares(req, res, err => { if (err) { console.error(err); res.statusCode = 500; return res.end('화면 로딩 오류') }; if (!['/', '/index.html', '/profile', '/places', '/settings', '/christmas'].includes(url.pathname)) { res.statusCode = 404; return res.end('Not found') }; servePage().catch(e => { vite.ssrFixStacktrace(e); console.error(e); res.statusCode = 500; res.end('화면 로딩 오류') }) })
-    else await servePage()
+    res.statusCode=404;res.end()
   } catch (e) { console.error(e); res.statusCode = 500; res.end('서버 오류') }
 }
-server.on('request',handleRequest)
-server.on('upgrade', (req, socket, head) => {
-  if (req.url?.split('?')[0] !== '/ws') return // Vite handles its own HMR socket.
-  if (req.headers.origin) { try { if (new URL(req.headers.origin).host !== req.headers.host) return socket.destroy() } catch { return socket.destroy() } }
-  wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req))
-})
-
-wss.on('connection', (ws, req) => {
-  const p = newPeer(req)
-  clients.set(ws, p)
-  const joinTimeout = setTimeout(() => { if (!p.joined) ws.close(1008, 'join timeout') }, 10000)
-  ws.on('pong', () => { p.alive = true })
-  ws.on('error', () => {})
-  ws.on('close', () => { clearTimeout(joinTimeout); leave(ws,p) })
-  ws.on('message', raw => handleMessage(ws,p,raw,joinTimeout))
-})
-function leave(ws,p) { clients.delete(ws); christmas.leave(p); broadcast('people', { people: people() }) }
+function leave(ws,p) { clients.delete(ws); broadcast('people', { people: people() }) }
 function newPeer(req) {
   return { connectedAt:Date.now(),...describeAgent(req.headers['user-agent']),historyRecorded:false,ip: normalizeIp(req.socket.remoteAddress), id: randomUUID(), name: `친구 ${randomInt(10, 100)}`, emoji: EMOJIS[randomInt(EMOJIS.length)], color: ['#e8553d','#3fa796','#4f86c6','#9a6ad1'][clients.size % 4], cursor: null, joined: false, message: '', messageAt: 0, lastCursor: 0, lastChat: 0, budget: 0, budgetAt: Date.now(), alive: true }
 }
@@ -232,7 +178,7 @@ async function handleMessage(ws,p,raw,joinTimeout) {
         if (m.type === 'profile' && !p.joined) return
         let identity
         try { identity = await profiles.resolve(p.ip, m, p, m.type === 'profile') }
-        catch (e) { diskError(e); identity = { name: p.name, emoji: p.emoji } }
+        catch (e) { storageError(e); identity = { name: p.name, emoji: p.emoji } }
         if (ws.readyState !== WebSocket.OPEN) return
         p.joined = true; clearTimeout(joinTimeout)
         if (m.type === 'join') { const last = chats.findLast(row => row.profileId === identity.id); p.message = last ? last.text : ''; p.messageAt = last?.at || 0 }
@@ -240,7 +186,6 @@ async function handleMessage(ws,p,raw,joinTimeout) {
         publishProfile(p.ip,identity);return
       }
       if (!p.joined) return
-      if (await christmas.handle(ws,p,m)) return
       if (m.type === 'sync') return send(ws, 'state', snapshot())
       if (m.type === 'ping') return send(ws, 'clock', { serverNow: now, sentAt: m.sentAt })
       if (m.type === 'cursor') {
@@ -259,12 +204,12 @@ async function handleMessage(ws,p,raw,joinTimeout) {
         p.lastChat = now; requests.set('chat:' + id, now)
         const row = { id: randomUUID(), text, at: now, personId: p.id, profileId: p.profileId, name: p.name, emoji: p.emoji, color: p.color }
         await mutate(async () => { try {
-          await store.append('chat.jsonl', row); row.sequence=chats.length; chats.push(row)
-          try { await profiles.rememberMessage(p.ip, text, now) } catch(e) { diskError(e) }
+          await store.append('chat', row); row.sequence=chats.length; chats.push(row)
+          try { await profiles.rememberMessage(p.ip, text, now) } catch(e) { storageError(e) }
           for (const peer of clients.values()) if (peer.ip === p.ip) { peer.message = text; peer.messageAt = now }
           broadcast('chat', { chat: row }); broadcast('people', { people: people() })
         }
-        catch(e) { requests.delete('chat:' + id); diskError(e) } })
+        catch(e) { requests.delete('chat:' + id); storageError(e) } })
         return
       }
       if(workspace && m.type==='location')return error(ws,'방을 만든 후에는 위치를 변경할 수 없어요.',m.requestId)
@@ -276,19 +221,19 @@ async function handleMessage(ws,p,raw,joinTimeout) {
         for(const room of Object.values(rooms)){
           room.angle=0;room.completedWheel=null
         }
-        await store.set('settings.json',settings())
+        await store.set('settings',settings())
         catalogVersion++
         broadcast('state',snapshot())
         return
       }
       if (m.type === 'source-reload') {
-        if(cloud) return error(ws,'CSV import is local only',m.requestId)
+        if(!cloud.reload)return error(ws,'No source',m.requestId)
         if(sourceBusy)return error(ws,'이미 원본을 읽고 있습니다.',m.requestId)
         if(ROOM_IDS.some(key=>rooms[key].spin))return error(ws,'회전이 끝난 뒤 원본을 적용해 주세요.',m.requestId)
         sourceBusy=true;broadcast('source-status',{sourceStatus:sourceStatus()})
         try {
-          const next=await importInWorker(path.join(dataDir,'source','seoul.csv'),categoryFile)
-          await mutate(async()=>{await store.set('source-index.json',next);sourceIndex=next;sourceLookup=new Map(next.places.map(r=>[r.sourceId,r]));for(const key of ROOM_IDS){rooms[key].completedWheel=null;rooms[key].angle=0}await store.set('settings.json',settings());catalogVersion++;broadcast('catalog',{restaurants:catalogView(),catalogVersion,rooms:roomSnapshots()})})
+          const next=await cloud.reload()
+          await mutate(async()=>{await store.set('source-index',next);sourceIndex=next;sourceLookup=new Map(next.places.map(r=>[r.sourceId,r]));for(const key of ROOM_IDS){rooms[key].completedWheel=null;rooms[key].angle=0}await store.set('settings',settings());catalogVersion++;broadcast('catalog',{restaurants:catalogView(),catalogVersion,rooms:roomSnapshots()})})
         }catch(e){console.error('원본 적용 실패:',e.message);error(ws,'원본 적용 실패: '+e.message,m.requestId)}
         finally{sourceBusy=false;broadcast('source-status',{sourceStatus:sourceStatus()})}
         return
@@ -313,14 +258,14 @@ async function handleMessage(ws,p,raw,joinTimeout) {
           } else return error(ws, '등록 요청을 확인해 주세요.', m.requestId)
           try { next = validateRestaurants(next) } catch(e) { return error(ws, e.message, m.requestId) }
           // Persist the catalog first; UI success is sent only after the JSON is written.
-          await catalogStore.set(path.basename(catalogFile), next)
+          await store.set('restaurants', next)
           const previous = restaurants
           restaurants = next; catalogVersion++
           for (const key of ROOM_IDS) {
             rooms[key].selectedIds = next.filter(r => r.room === key && (rooms[key].selectedIds.includes(r.id) || !previous.some(old => old.id === r.id && old.room === key))).map(r => r.id)
             rooms[key].angle = 0; rooms[key].completedWheel = null
           }
-          try { await store.set('settings.json', settings()) } catch(e) { diskError(e) }
+          try { await store.set('settings', settings()) } catch(e) { storageError(e) }
           broadcast('catalog', { restaurants: catalogView(), catalogVersion, rooms: roomSnapshots(), requestId: m.requestId })
         })
       }
@@ -331,7 +276,7 @@ async function handleMessage(ws,p,raw,joinTimeout) {
           const room=rooms[key]
           if(room.spin)return error(ws,'회전이 끝난 뒤 설정을 바꿔 주세요.')
           if(!validRadius(m.radiusKm)||!['visible','all'].includes(m.randomMode))return error(ws,'반경 또는 추첨 방식이 잘못되었습니다.')
-          await store.set('settings.json',settings({[key]:{radiusKm:m.radiusKm,randomMode:m.randomMode,angle:0,completedWheel:null}}))
+          await store.set('settings',settings({[key]:{radiusKm:m.radiusKm,randomMode:m.randomMode,angle:0,completedWheel:null}}))
           room.radiusKm=m.radiusKm;room.randomMode=m.randomMode;room.angle=0;room.completedWheel=null
           broadcast('room-options',{rooms:roomSnapshots()})
         })
@@ -342,7 +287,7 @@ async function handleMessage(ws,p,raw,joinTimeout) {
           if (state.spin) return error(ws, '회전이 끝난 뒤 후보를 변경해 주세요.')
           if (!restaurants.some(r => r.id === m.id && r.room === key) || typeof m.enabled !== 'boolean') return error(ws, '후보 선택 값이 잘못되었습니다.')
           const next = restaurants.filter(r => r.room === key && (r.id === m.id ? m.enabled : state.selectedIds.includes(r.id))).map(r => r.id)
-          await store.set('settings.json', settings({ [key]: { selectedIds: next, angle: 0, completedWheel: null } }))
+          await store.set('settings', settings({ [key]: { selectedIds: next, angle: 0, completedWheel: null } }))
           state.selectedIds = next; state.angle = 0; state.completedWheel = null
           broadcast('selection', { room: key, selectedIds: next, angle: 0, rooms: roomSnapshots() })
         })
@@ -360,17 +305,17 @@ async function handleMessage(ws,p,raw,joinTimeout) {
           const shown=state.randomMode==='all'?sample(candidates):candidates
           const spin={...(workspace?{location:workspace.location.name}:{}),...createSpin(shown.map(r=>r.id),state.angle,p,Number(process.env.SPIN_DURATION)||4200),room:key,restaurants:shown,poolSize:candidates.length}
           spin.restaurant={...shown.find(r=>r.id===spin.winnerId)}
-          await store.set('settings.json', settings({ [key]: { activeSpin: spin } }))
+          await store.set('settings', settings({ [key]: { activeSpin: spin } }))
           spin.startedAt = Date.now() + 180
-          await store.set('settings.json', settings({ [key]: { activeSpin: spin } }))
+          await store.set('settings', settings({ [key]: { activeSpin: spin } }))
           state.spin = spin; requests.set(`spin:${key}:${id}`, now)
           broadcast('spin', { room: key, spin, serverNow: Date.now() })
-          if (!cloud) spinTimers.set(key, setTimeout(() => mutate(() => finalizeSpin(key)), Math.max(0, spin.startedAt + spin.duration - Date.now())))
+          cloud.schedule?.(() => mutate(() => finalizeSpin(key)), Math.max(0, spin.startedAt + spin.duration - Date.now()))
         })
       }
-    } catch(e) { diskError(e) }
+    } catch(e) { storageError(e) }
 }
-return { server, port, clients, requests, spinTimers, connectionCleanup, vite, profiles, store, catalogStore, connections,
-  drain: () => mutationQueue, handleMessage, handleRequest, newPeer, leave, christmas,
+return { clients, requests, profiles, connections,
+  drain: () => mutationQueue, handleMessage, handleRequest, newPeer, leave,
   version: () => catalogVersion, pending: () => Object.values(rooms).map(r=>r.spin).filter(Boolean) }
 }
