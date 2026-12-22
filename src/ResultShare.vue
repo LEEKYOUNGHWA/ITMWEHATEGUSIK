@@ -1,4 +1,5 @@
 <script setup>
+import RestaurantLinks from './RestaurantLinks.vue'
 import {prefix} from './services/workspace.js'
 import {roomFetch} from './services/workspace.js'
 
@@ -52,7 +53,7 @@ function recopy(){
         <p>{{savedResult.restaurant.description}}</p>
         <p v-if="savedResult.restaurant.address">{{savedResult.restaurant.address}}</p>
         <p v-if="savedResult.restaurant.hours">{{savedResult.restaurant.hours}}</p>
-        <small>공유 당시 추첨 결과입니다. 이후 추첨과 관계없이 유지됩니다.</small>
+        <RestaurantLinks :restaurant="savedResult.restaurant" />
       </template>
       <p v-if="error" role="alert">{{error}}</p>
       <div class="share-actions"><button v-if="savedResult" :disabled="!config" @click="share">Teams에 공유 ↗</button><a href="/">돌림판으로 이동</a></div>

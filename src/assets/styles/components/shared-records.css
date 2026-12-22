@@ -347,3 +347,43 @@
     display:none
   }
 }
+
+button.chat-presence {
+  border:0;
+  background:transparent;
+  padding:8px 4px;
+  cursor:pointer;
+}
+button.chat-presence:hover { color:var(--accent,#e8553d) }
+#online-people {
+  margin:auto;
+  width:min(320px,90vw);
+  max-height:65dvh;
+  padding:12px 20px;
+  border:1px solid #8883;
+  border-radius:18px;
+  background:var(--card,white);
+  color:inherit;
+  box-shadow:0 12px 48px #0002;
+  font-size:14px;
+}
+#online-people::backdrop { background:#18233533 }
+#online-people header,#online-people>div {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px;
+  overflow-wrap:anywhere;
+}
+#online-people button {
+  background:transparent;
+  color:inherit;
+  border:0;
+  font-size:22px;
+  width:36px;
+  height:36px;
+  cursor:pointer;
+}
+#online-people>div { padding:12px 0; border-top:1px solid #8883 }
+#online-people small { color:var(--mut); font-variant-numeric:tabular-nums }

@@ -60,10 +60,10 @@ function focus(result,animate=true) {
 }
 onMounted(() => {
   map = L.map(el.value, { zoomControl:false, dragging:true, scrollWheelZoom:true, doubleClickZoom:true, touchZoom:true, boxZoom:true, keyboard:true, attributionControl:true }).setView(tower,15)
-  const zoomControl=L.control.zoom({position:'topright',zoomInTitle:'확대',zoomOutTitle:'축소'}).addTo(map)
+  const zoomControl=L.control.zoom({position:'bottomright',zoomInTitle:'확대',zoomOutTitle:'축소'}).addTo(map)
   L.DomEvent.on(zoomControl.getContainer(),'pointerdown',markManual)
   const ResetControl=L.Control.extend({
-    options:{position:'topright'},
+    options:{position:'bottomright'},
     onAdd() {
       const container=L.DomUtil.create('div','leaflet-bar')
       const button=L.DomUtil.create('button','map-reset-button',container)
@@ -82,7 +82,19 @@ onMounted(() => {
   timer = setTimeout(() => { if (!loaded) emit('status','error') },10000)
   circle=L.circle(tower,{radius:props.radiusKm*1000,color:'#4f86c6',weight:1.5,fillOpacity:.05,interactive:false}).addTo(map)
   renderMarkers()
-  const towerLabel=document.createElement('span');towerLabel.textContent=props.center?.name||'강서타워';L.marker(tower,{icon:L.divIcon({className:'tower-marker',html:'🏢',iconSize:[38,38],iconAnchor:[19,38]}),interactive:false}).addTo(map).bindTooltip(towerLabel,{permanent:true,direction:'top',offset:[0,-38],className:'map-label'})
+  const towerLabel = document.createElement('span')
+  towerLabel.textContent = props.center?.name || '강서타워'
+  const coordinates = document.createElement('span')
+  coordinates.textContent = '위도 ' + tower[0].toFixed(6) + ' · 경도 ' + tower[1].toFixed(6)
+  const marker = L.marker(tower, {
+    title: towerLabel.textContent + ' 좌표 보기',
+    icon: L.divIcon({className:'tower-marker',html:'🏢',iconSize:[38,38],iconAnchor:[19,38]})
+  }).addTo(map)
+  marker.getElement().setAttribute('aria-label', marker.options.title)
+  marker.bindTooltip(towerLabel,{permanent:true,direction:'top',offset:[0,-38],className:'map-label'})
+    .bindPopup(coordinates, {offset:[0,-36]})
+    .on('popupopen', () => marker.closeTooltip())
+    .on('popupclose', () => marker.openTooltip())
   overview(false)
   if (!props.spin) focus(props.result,false)
   resizeObserver=new ResizeObserver(()=>{

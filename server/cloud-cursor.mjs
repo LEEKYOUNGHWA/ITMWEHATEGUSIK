@@ -25,7 +25,7 @@ export function cursorRelay(sockets, rpc) {
       for(const [id,xy] of batch) {
         const raw=JSON.stringify({type:'cursor',id,cursor:xy?{x:xy[0]/1000,y:xy[1]/1000}:null})
         for(const [to,ws] of sockets) {
-          if(to===id || ws.readyState!==1 || ws.bufferedAmount>65536 || credit<256) continue
+          if((ws.personId ?? to)===id || ws.readyState!==1 || ws.bufferedAmount>65536 || credit<256) continue
           credit-=256
           ws.send(raw)
         }

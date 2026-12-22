@@ -1,3 +1,4 @@
+import {snackNames,snackName} from '../server/snack-names.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
@@ -54,9 +55,9 @@ test('rooms have safe URLs, scoped sessions and isolated shared locations', {tim
   assert.deepEqual((await read('anguk')).workspace.location,LOCATIONS[1])
   const pinnedStore=await spaces.open('map-pin')
   assert.deepEqual((await pinnedStore.read()).state.workspace.location,marker)
-  async function join(slug,name){
+  async function join(slug,name,cookie){
     const r=await fetch(origin+'/api/session')
-    const ws=new WebSocket(origin.replace('http','ws')+'/api/ws?space='+slug,{origin,headers:{'x-vercel-forwarded-for':'192.0.2.10',cookie:r.headers.get('set-cookie').split(';')[0]}})
+    const ws=new WebSocket(origin.replace('http','ws')+'/api/ws?space='+slug,{origin,headers:{'x-vercel-forwarded-for':'192.0.2.10',cookie:cookie || r.headers.get('set-cookie').split(';')[0]}})
     clients.push(ws)
     const send=m=>ws.send(JSON.stringify(m))
     const wait=type=>new Promise(resolve=>{
@@ -66,10 +67,24 @@ test('rooms have safe URLs, scoped sessions and isolated shared locations', {tim
     await once(ws,'open')
     send({type:'join',name})
     const hello=await wait('welcome')
-    return {wait,send,hello}
+    return {wait,send,hello,ws,cookie:cookie || r.headers.get('set-cookie').split(';')[0]}
   }
   const a=await join('itm','A'),b=await join('gangseo','B'),c=await join('team','C')
   assert.equal(c.hello.people.length,1)
+  const secondTab=await join('team','ignored',c.cookie)
+  assert.equal(secondTab.hello.people.length,1)
+  assert.equal(secondTab.hello.self.profileId,c.hello.self.profileId)
+  assert.equal(secondTab.hello.people[0].id,c.hello.self.profileId)
+  secondTab.ws.close()
+  await once(secondTab.ws,'close')
+  const legacy=await join('wonseo','친구 40')
+  assert.ok(snackNames.includes(legacy.hello.self.name))
+  const fresh=await join('wonseo',legacy.hello.self.name)
+  assert.notEqual(fresh.hello.self.name,legacy.hello.self.name)
+  legacy.send({type:'profile',name:'내가고른이름'})
+  assert.equal((await legacy.wait('welcome')).self.name,'내가고른이름')
+  const again=await join('wonseo','친구 40',legacy.cookie)
+  assert.equal(again.hello.self.name,'내가고른이름')
   const expectedIp=process.env.VERCEL==='1'?'192.0.2.10':'127.0.0.1'
   assert.deepEqual(b.hello.people.map(p=>p.address),[expectedIp,expectedIp])
   assert.equal(new Set(b.hello.people.map(p=>p.id)).size,2)
@@ -104,4 +119,16 @@ test('rooms have safe URLs, scoped sessions and isolated shared locations', {tim
   const changed=structuredClone(current)
   changed.records['chat'][0].text='new'
   assert.deepEqual(Object.keys(delta(current,changed)),['meta','chat_messages'])
+})
+
+test('100 snack nicknames are distinct and skip previously assigned names',()=>{
+  const used=new Set()
+  assert.equal(new Set(snackNames).size,100)
+  for(let i=0;i<100;i++) {
+    const name=snackName(used)
+    assert.ok(snackNames.includes(name))
+    assert.ok(!used.has(name))
+    used.add(name)
+  }
+  assert.ok(!used.has(snackName(used)))
 })

@@ -79,7 +79,16 @@ export function cloudServer(db, storage) {
         cache={revision:data.revision+1,state}
       }
       deliver(local,hosts)
-      relay.update(state.peers.length,hosts.filter(h=>h!==host))
+      const online = new Set()
+      for (const peer of state.peers) {
+        if (!peer.joined) continue
+        const id = state.workspace && peer.profileId || peer.id
+        online.add(id)
+        if (peer.host === host && sockets.has(peer.id)) {
+          sockets.get(peer.id).personId=id
+        }
+      }
+      relay.update(online.size,hosts.filter(h=>h!==host))
       spins.forEach(schedule)
       return response
     }
@@ -141,7 +150,7 @@ export function cloudServer(db, storage) {
           try {
             const now=Date.now(), message=JSON.parse(raw.toString())
             if(now-start>1000){start=now;count=0}
-            if(message.type==='cursor'){if(joined)relay.cursor(id,message);return}
+            if(message.type==='cursor'){if(joined && ws.personId)relay.cursor(ws.personId,message);return}
             if(++count>24) return
             if(message.type==='ping') return ws.send(JSON.stringify({type:'clock',serverNow:now,sentAt:message.sentAt}))
             if(!joined && message.type!=='join')return

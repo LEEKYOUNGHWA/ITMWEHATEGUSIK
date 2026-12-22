@@ -31,12 +31,13 @@ const session = useRoomSession({
   onSourceReady: () => mapPlaces.reload()
 })
 const { state, profile, connected, initialized, selfId, serverOffset, saving, ready, roomState,
-  timeline, selectRestaurant, spin, chat, saveCatalog, reloadSource, profileSaved } = session
+  timeline, selectRestaurant, spin, chat, saveCatalog, profileSaved } = session
 const themeState = useTheme(connected)
 const { theme } = themeState
 const mapPlaces = useMapPlaces({ state, initialized, isHome, currentRoom, roomState, notify })
 const mapRestaurants = mapPlaces.restaurants
-const { leave } = usePresenceCursor({ connected, state, selfId, send: session.send, sync: session.sync })
+const personId = computed(() => state.workspace && state.selfProfileId || selfId.value)
+const { leave } = usePresenceCursor({ connected, state, selfId: personId, send: session.send, sync: session.sync })
 
 function chooseView(view) {
   leave()
@@ -63,7 +64,7 @@ watch(() => [recordsOpen.value, isHome.value], ([open, home], previous = []) => 
 provide('workspace', {
   state, profile, connected, selfId, saving, currentRoom, effects,
   session, timeline, chat: session.chat,
-  saveCatalog, reloadSource, profileSaved, changeChat: session.changeChat, setEffects, notify, ...themeState
+  saveCatalog, profileSaved, changeChat: session.changeChat, setEffects, notify, ...themeState
 })
 </script>
 
@@ -87,7 +88,7 @@ provide('workspace', {
     </div>
     <Transition name="records-drawer">
     <aside id="lunch-records" v-show="isHome&&recordsOpen" class="side-panel glass" :class="{open:recordsOpen}" aria-label="공용 선정 이력과 채팅">
-      <SharedRecords ref="recordsPanel" v-model="draft" :current-room="currentRoom" :state="state" :timeline="timeline" :connected="connected" :self-id="selfId" @chat="chat(draft)" />
+      <SharedRecords ref="recordsPanel" v-model="draft" :current-room="currentRoom" :state="state" :timeline="timeline" :connected="connected" :self-id="personId" @chat="chat(draft)" />
     </aside>
     </Transition>
     <PresenceLayer :people="state.people" :effects="effects" :show-effects="isHome" />

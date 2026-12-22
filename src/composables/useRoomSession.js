@@ -132,7 +132,7 @@ export function createRoomSession({
         break
       case 'chat': {
         if (!state.chats.some(item => item.id === message.chat.id)) timeline.meta.chat.total++
-        const own = message.chat.personId === selfId.value
+        const own = message.chat.personId === (state.workspace && state.selfProfileId || selfId.value)
         timeline.append('chat', [message.chat], own)
         const person = state.people.find(person => person.id === message.chat.personId)
         if (person) {
@@ -205,9 +205,6 @@ export function createRoomSession({
       catalogRequestId = null
     }
   }
-  function reloadSource() {
-    connection.send('source-reload', { requestId: requestId() })
-  }
   function profileSaved(value) {
     profile.name = value.name
     profile.emoji = value.emoji
@@ -227,7 +224,7 @@ export function createRoomSession({
 
   return {
     state, profile, connected, initialized, selfId, serverOffset, saving, ready, roomState, timeline,
-    updateOptions, selectRestaurant, spin, chat, changeChat, saveCatalog, reloadSource, profileSaved, sync,
+    updateOptions, selectRestaurant, spin, chat, changeChat, saveCatalog, profileSaved, sync,
     send: connection.send, start: connection.start, stop
   }
 }
