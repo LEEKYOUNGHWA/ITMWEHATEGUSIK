@@ -64,18 +64,7 @@ export function cloudServer(db, storage) {
   }
   async function transact(command) {
     for(let i=0;i<12;i++) {
-      if(storage) {
-        cache=await storage.read(cache)
-      } else if(cache) {
-        const check=await db.from('wheel_room').select('revision').eq('id',1).single()
-        if(check.error) throw check.error
-        if(check.data.revision!==cache.revision) cache=null
-      }
-      if(!cache) {
-        const fetched=await db.from('wheel_room').select('revision,state').eq('id',1).single()
-        if(fetched.error) throw fetched.error
-        cache=fetched.data
-      }
+      cache=await storage.read(cache)
       const data=structuredClone(cache)
       const before=JSON.stringify(data.state)
       const {state,packets,response,spins}=await evaluate(data.state,command,host,storage)
@@ -84,8 +73,7 @@ export function cloudServer(db, storage) {
       const hosts=[...new Set(state.peers.map(p=>p.host))]
       for(const key in packets) packets[key]={events:packets[key],hosts}
       if(Object.keys(packets).length || before!==JSON.stringify(state)) {
-        const result=storage ? await storage.commit(cache,state,packets) :
-          await db.rpc('wheel_commit',{expected:data.revision,updated:state,packets})
+        const result=await storage.commit(cache,state,packets)
         if(result.error) throw result.error
         if(!result.data) {cache=null;await new Promise(r=>setTimeout(r,20+Math.random()*80));continue}
         cache={revision:data.revision+1,state}

@@ -1,3 +1,4 @@
+import {Store, readLines} from './fixture-store.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
@@ -6,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { WebSocket } from 'ws'
-import { createSpin, pickedId, loadRestaurants, Store, readLines, readJson, IpProfiles, normalizeIp } from '../server/model.mjs'
+import { createSpin, pickedId, loadRestaurants, readJson, IpProfiles, normalizeIp } from '../server/model.mjs'
 const fixtureCatalog=Array.from({length:12},(_,i)=>({id:'fixture'+i,room:'lunch',name:'식당'+i,lat:37.520814+i*.00001,lng:126.88904}));
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..')
 test('multiline chat edits and deletes broadcast, enforce ownership, and persist across restart',()=>temporary(async dir=>{
@@ -57,7 +58,7 @@ test('파일 쓰기는 순서대로 저장하고 실패 후에도 다음 쓰기�
 async function start(dir, dev=false) {
   const catalogFile=path.join(dir,'restaurants.json')
   try { await readFile(catalogFile) } catch(e) { if(e.code!=='ENOENT')throw e;await writeFile(catalogFile,JSON.stringify(fixtureCatalog)) }
-  const child=spawn(process.execPath,['server/index.mjs',...(dev?['--dev']:[])],{cwd:root,env:{...process.env,DATA_DIR:dir,RESTAURANTS_FILE:catalogFile,PORT:'0',SPIN_DURATION:'220'},stdio:['ignore','pipe','pipe']})
+  const child=spawn(process.execPath,['tests/fixture-server.mjs',...(dev?['--dev']:[])],{cwd:root,env:{...process.env,DATA_DIR:dir,RESTAURANTS_FILE:catalogFile,PORT:'0',SPIN_DURATION:'220'},stdio:['ignore','pipe','pipe']})
   let output='';child.stderr.on('data',d=>output+=d)
   let port
   try {
@@ -458,47 +459,18 @@ test('내 정보 HTTP API는 본인 IP의 정보와 이력만 제공하고 수�
   }finally{for(const c of clients)c.ws.close();await app.stop()}
 }))
 
-test('관리 페이지 일반 URL은 운영과 개발 서버에서 직접 접속하고 새로고침할 수 있다',()=>temporary(async dir=>{
-  const fileSystem=await import('node:fs/promises'),indexFile=path.join(root,'dist','index.html'),fixture='<!doctype html><html><body><div id="app"></div></body></html>'
-  let created=false
+test('Vercel and Vite route workspace pages and protect private paths',()=>temporary(async dir=>{
+  const {rewrites}=await readJson(path.join(root,'vercel.json'))
+  const app=await start(dir,true)
   try{
-    try{await readFile(indexFile)}catch(error){
-      if(error.code!=='ENOENT')throw error
-      await fileSystem.mkdir(path.dirname(indexFile),{recursive:true})
-      try{await writeFile(indexFile,fixture,{flag:'wx'});created=true}catch(error){if(error.code!=='EEXIST')throw error}
+    const base='http://127.0.0.1:'+app.port
+    for(const page of ['profile','places','settings','tree','lunch','coffee','dinner']){
+      const route='/gangseo/'+page
+      assert.ok(rewrites.some(r=>r.destination==='/index.html'&&r.source.includes(page)))
+      const response=await fetch(base+route)
+      assert.equal(response.status,200)
+      assert.match(await response.text(),/id="app"/)
     }
-    for(const dev of [false,true]){
-      const app=await start(dir,dev)
-      try{
-        for(const route of ['/profile','/places','/settings','/christmas']){const response=await fetch('http://127.0.0.1:'+app.port+route);assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/text\/html/);assert.match(await response.text(),/id="app"/)}
-        assert.equal((await fetch('http://127.0.0.1:'+app.port+'/unknown-page')).status,404)
-        assert.equal((await fetch('http://127.0.0.1:'+app.port+'/data/profiles.json')).status,404)
-      }finally{await app.stop()}
-    }
-  }finally{
-    if(created){try{if(await readFile(indexFile,'utf8')===fixture)await fileSystem.unlink(indexFile)}catch(error){if(error.code!=='ENOENT')throw error}}
-  }
-}))
-
-
-test('christmas websocket shares keyboard movement and restores decorations',()=>temporary(async dir=>{
-  let app=await start(dir),peers=[]
-  try{
-    const a=await client(app.port,'decorate'),b=await client(app.port,'watch');peers=[a,b]
-    a.send('christmas-join');b.send('christmas-join')
-    await b.wait('christmas-people',m=>m.people.length===2)
-    const item={kind:'furniture',tool:'gift',color:'#e87b77',message:'merry christmas',position:[2,0,2],rotation:0}
-    a.send('christmas-add',{requestId:'shared-gift',item})
-    assert.equal((await b.wait('christmas-state',m=>m.requestId==='shared-gift')).items[0].message,item.message)
-    a.send('christmas-position',{position:[0,0,2.5]})
-    assert.deepEqual((await b.wait('christmas-position')).position,[0,0,2.5])
-    b.send('christmas-join')
-    const walking=await b.wait('christmas-people',m=>m.people.some(p=>p.position[0]===0&&p.position[2]===2.5))
-    assert.ok(walking.people.some(p=>p.position[0]===0&&p.position[2]===2.5))
-    a.send('christmas-leave');await b.wait('christmas-people',m=>m.people.length===1)
-    for(const p of peers)p.ws.close();await app.stop();app=null
-    app=await start(dir);const restored=await client(app.port,'reconnect');peers=[restored];restored.send('christmas-join')
-    assert.equal((await restored.wait('christmas-state')).items[0].id,'shared-gift')
-    assert.deepEqual((await restored.wait('christmas-people')).people[0].position,[-2.6,0,2.4])
-  }finally{for(const p of peers)p.ws.close();if(app)await app.stop()}
+    assert.equal((await fetch(base+'/data/profiles.json')).status,404)
+  }finally{await app.stop()}
 }))

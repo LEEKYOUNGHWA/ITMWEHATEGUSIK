@@ -17,11 +17,9 @@ import { useTheme } from './composables/useTheme.js'
 
 const route = useRoute(), router = useRouter()
 const isHome = computed(() => ['/','/coffee','/lunch','/dinner'].includes(route.path))
-const isChristmas = computed(() => ['/tree','/christmas'].includes(route.path))
-const christmasPanel = ref(null)
 const editor = ref(null), recordsPanel = ref(null), draft = ref(''), radiusDraft = ref(1)
 const historyBox = computed(() => recordsPanel.value?.historyBox)
-const chatBox = computed(() => isChristmas.value ? christmasPanel.value?.chatBox : recordsPanel.value?.chatBox)
+const chatBox = computed(() => recordsPanel.value?.chatBox)
 const { notice, notify } = useNotice()
 const layout = useWorkspaceLayout(route, router)
 const { activeView, currentRoom, candidatesOpen, wheelOpen, recordsOpen, effects,
@@ -38,11 +36,10 @@ const themeState = useTheme(connected)
 const { theme } = themeState
 const mapPlaces = useMapPlaces({ state, initialized, isHome, currentRoom, roomState, notify })
 const mapRestaurants = mapPlaces.restaurants
-const { leave } = usePresenceCursor({ connected, state, selfId, send: session.send, sync: session.sync, enabled: () => !isChristmas.value })
+const { leave } = usePresenceCursor({ connected, state, selfId, send: session.send, sync: session.sync })
 
 function chooseView(view) {
   leave()
-  if(view==='christmas'){router.push('/tree');return}
   layout.chooseView(view)
 }
 function updateOptions(mode = roomState.value.randomMode) {
@@ -72,10 +69,9 @@ provide('workspace', {
 
 <template>
 
-  <div class="lunch-app" :class="{'christmas-view':isChristmas,'panel-open':isHome&&recordsOpen,'candidates-open':isHome&&candidatesOpen,'settings-view':!isHome&&!isChristmas,'wheel-hidden':!wheelOpen}" @keydown.esc="isHome&&closePanels()">
+  <div class="lunch-app" :class="{'panel-open':isHome&&recordsOpen,'settings-view':!isHome,'wheel-hidden':!wheelOpen}" @keydown.esc="isHome&&closePanels()">
     <div v-if="isHome" class="background"><BackgroundMap v-if="initialized" :key="JSON.stringify(state.workspace?.location)" :center="state.workspace?.location" :restaurants="mapRestaurants" :radius-km="Number(radiusDraft)" :result="roomState.lastResult" :spin="roomState.spin" :wheel-visible="wheelOpen"/><div class="map-veil"></div></div>
-    <WorkspaceHeader :is-home="isHome||isChristmas" :profile="profile" :active-view="isChristmas?'christmas':activeView" @choose-view="chooseView" />
-    <RouterView v-if="isChristmas" v-slot="{Component}"><component :is="Component" ref="christmasPanel" /></RouterView>
+    <WorkspaceHeader :is-home="isHome" :profile="profile" :active-view="activeView" @choose-view="chooseView" />
     <RadiusControl v-if="isHome" v-model="radiusDraft" :room-state="roomState" :ready="ready" @change="updateOptions()" />
     <main v-show="isHome" class="shared-stage">
       <Transition name="wheel-drawer">
@@ -85,7 +81,7 @@ provide('workspace', {
     </main>
     <button v-if="isHome" class="wheel-panel-toggle" type="button" :aria-expanded="wheelOpen" :aria-label="wheelOpen?'돌림판 접기':'돌림판 펼치기'" aria-controls="lunch-wheel" :title="wheelOpen?'돌림판 접기':'돌림판 펼치기'" @click="setWheelOpen(!wheelOpen)"><svg class="panel-toggle-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="wheelOpen?'m14 6-6 6 6 6':'m10 6 6 6-6 6'" /></svg><span class="panel-toggle-label">돌림판</span></button>
     <button v-if="isHome" class="records-panel-toggle" type="button" :aria-expanded="recordsOpen" :aria-label="recordsOpen?'공용 기록·대화방 접기':'공용 기록·대화방 펼치기'" aria-controls="lunch-records" :title="recordsOpen?'기록·대화방 접기':'기록·대화방 펼치기'" @click="setRecordsOpen(!recordsOpen)"><svg class="panel-toggle-icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="recordsOpen?'m10 6 6 6-6 6':'m14 6-6 6 6 6'" /></svg><span class="panel-toggle-label">기록·대화방</span></button>
-    <div v-if="!isHome&&!isChristmas" class="settings-layout">
+    <div v-if="!isHome" class="settings-layout">
       <nav class="settings-nav" aria-label="내 정보 및 설정"><RouterLink to="/" class="back-to-wheel">← 돌림판으로 돌아가기</RouterLink><span class="settings-nav-title">내 정보 및 설정</span><RouterLink to="/profile">👤 사용자 정보 수정</RouterLink><RouterLink to="/places">📝 가게 정보 수정</RouterLink><RouterLink to="/settings">⚙️ 환경설정</RouterLink></nav>
       <main class="settings-content"><RouterView v-slot="{Component}"><component :is="Component" ref="editor" /></RouterView></main>
     </div>
@@ -94,7 +90,7 @@ provide('workspace', {
       <SharedRecords ref="recordsPanel" v-model="draft" :current-room="currentRoom" :state="state" :timeline="timeline" :connected="connected" :self-id="selfId" @chat="chat(draft)" />
     </aside>
     </Transition>
-    <PresenceLayer v-if="!isChristmas" :people="state.people" :effects="effects" :show-effects="isHome" />
+    <PresenceLayer :people="state.people" :effects="effects" :show-effects="isHome" />
     <nav v-if="isHome" class="mobile-dock" aria-label="화면 전환">
       <button :aria-pressed="wheelOpen" @click="setWheelOpen(true)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M6 6l12 12M6 18 18 6"/></svg>돌림판</button>
       <button :aria-pressed="!wheelOpen&&!recordsOpen" @click="closePanels"><svg viewBox="0 0 24 24"><path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>지도</button>

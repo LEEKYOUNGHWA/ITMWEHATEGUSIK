@@ -7,7 +7,7 @@ import PreferencesPage from './PreferencesPage.vue'
 export default createRouter({
   history: createWebHistory(typeof location!=='undefined' && location.pathname==='/'?'/':prefix||'/'),
   routes: [
-    { path: '/tree', alias:'/christmas', component: () => import('./ChristmasPage.vue') },
+    { path: '/tree', alias:'/christmas', redirect:'/lunch' },
     ...['/', '/coffee', '/lunch', '/dinner'].map(path=>({path,component:{render:()=>null}})),
     { path: '/profile', component: ProfilePage },
     { path: '/places', component: PlacesPage },

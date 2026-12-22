@@ -10,7 +10,7 @@ const initialTheme = readPreference('lunch-theme', DEFAULT_THEME)
 document.documentElement.dataset.theme = validTheme(initialTheme) ? initialTheme : DEFAULT_THEME
 const resultId=new URLSearchParams(location.search).get('result')
 if(scoped && /^\/itm(?:\/|$)/.test(location.pathname))location.replace(location.href.replace(location.origin+'/itm',location.origin+'/gangseo'))
-else if(scoped && legacy) location.replace(prefix+location.pathname.replace('/christmas','/tree')+location.search)
+else if(scoped && legacy) location.replace(prefix+location.pathname.replace('/christmas','/lunch')+location.search)
 else if(scoped && lobby && !resultId)createApp(Lobby).mount('#app')
 else if(resultId)createApp(ResultShare,{resultId}).mount('#app')
 else start()

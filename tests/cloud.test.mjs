@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {loadRestaurants} from '../server/model.mjs'
 import {evaluate} from '../server/cloud-room.mjs'
 import {cursorRelay} from '../server/cloud-cursor.mjs'
 
 test('cloud room shares results, preserves chat and isolates browsers across instances',async()=>{
-  let current={}
+  let current={records:{'restaurants':await loadRestaurants('config/restaurants.json')}}
   async function run(id,message) {
     const host=id+'-host'
     const result=await evaluate(structuredClone(current),{id,identity:id,message},host)
@@ -16,18 +17,18 @@ test('cloud room shares results, preserves chat and isolates browsers across ins
   assert.equal(b['a-host'][0][1].people.length,2)
   assert.notEqual(a['a-host'][0][1].self.profileId,b['b-host'][0][1].self.profileId)
   await run('a',{type:'chat',text:'hello',requestId:'one'})
-  assert.equal(current.files['chat.jsonl'].length,1)
+  assert.equal(current.records['chat'].length,1)
   const response=await evaluate(structuredClone(current),{http:{identity:'a',url:'/api/me',headers:{},method:'GET',body:Buffer.alloc(0)}},'other')
   assert.equal(response.response.statusCode,200)
   const spin=(await run('b',{type:'spin',room:'lunch',requestId:'s'}))['a-host'][0][1].spin
   assert.ok(spin.winnerId)
   const again=await run('a',{type:'spin',room:'lunch',requestId:'s2'})
   assert.equal(again['a-host'][0][1].type,'error')
-  current.files['settings.json'].rooms.lunch.activeSpin.startedAt-=10000
+  current.records['settings'].rooms.lunch.activeSpin.startedAt-=10000
   const end=await evaluate(current,{},'other')
   assert.equal(end.packets['b-host'][0][1].result.id,spin.id)
   await evaluate(end.state,{},'other')
-  assert.equal(end.state.files['history.jsonl'].length,1)
+  assert.equal(end.state.records['history'].length,1)
 })
 
 test('cursor relay coalesces moves, skips solo sessions, pauses remote traffic on quota and resumes next UTC day',async()=>{

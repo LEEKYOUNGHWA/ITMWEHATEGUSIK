@@ -24,7 +24,10 @@ test('two cloud nodes exchange chat and cursors without saving cursor movements'
     }
   }
   async function connect(name){
-    const server=cloudServer(db)
+    const server=cloudServer(db,{
+      read:()=>structuredClone(record),
+      commit:(previous,updated,packets)=>db.rpc('commit',{expected:previous.revision,updated,packets})
+    })
     server.listen(0,'127.0.0.1')
     await once(server,'listening')
     const host='127.0.0.1:'+server.address().port

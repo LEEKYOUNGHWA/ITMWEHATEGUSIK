@@ -27,7 +27,7 @@ export async function handleChat(req, res, { chats, profiles, store, mutate, pub
       if (row.deleted || (row.revision || 0) !== body.revision) return json(409, { error: '이미 변경된 메시지입니다. 최신 내용을 확인해 주세요.' })
       const next = { ...row, text: editing ? body.text.trim() : '', revision: (row.revision || 0) + 1, ...(editing ? { editedAt: Date.now() } : { deleted: true, deletedAt: Date.now() }) }
       const rows = chats.map((item, i) => i === index ? next : item)
-      await store.replaceLines('chat.jsonl', rows)
+      await store.replaceLines('chat', rows)
       chats[index] = next
       if (identity.lastMessageAt === row.at) {
         try { await profiles.rememberMessage(normalizeIp(req.socket.remoteAddress), next.text, row.at) }
