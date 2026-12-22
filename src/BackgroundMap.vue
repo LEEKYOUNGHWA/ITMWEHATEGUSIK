@@ -2,11 +2,10 @@
 import { onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { TOWER } from '../shared/places.mjs'
-const props = defineProps({ center:Object, restaurants: Array, result: Object, spin: Object, wheelVisible: Boolean, radiusKm: {type:Number,default:1} })
+const props = defineProps({ center:{type:Object,required:true}, restaurants: Array, result: Object, spin: Object, wheelVisible: Boolean, radiusKm: {type:Number,default:1} })
 const emit = defineEmits(['status'])
 const el = ref(null)
-const tower=[(props.center||TOWER).lat,(props.center||TOWER).lng]
+const tower=[props.center.lat,props.center.lng]
 let winnerMarker, renderer, circle, map, markers = new Map(), layer, timer, loaded = false, manuallyMoved = false, resizeObserver, resizeFrame
 const valid = r => typeof r.lat === 'number' && typeof r.lng === 'number'
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -83,7 +82,7 @@ onMounted(() => {
   circle=L.circle(tower,{radius:props.radiusKm*1000,color:'#4f86c6',weight:1.5,fillOpacity:.05,interactive:false}).addTo(map)
   renderMarkers()
   const towerLabel = document.createElement('span')
-  towerLabel.textContent = props.center?.name || '강서타워'
+  towerLabel.textContent = props.center.name
   const coordinates = document.createElement('span')
   coordinates.textContent = '위도 ' + tower[0].toFixed(6) + ' · 경도 ' + tower[1].toFixed(6)
   const marker = L.marker(tower, {

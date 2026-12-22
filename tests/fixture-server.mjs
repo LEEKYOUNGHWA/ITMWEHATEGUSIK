@@ -3,6 +3,7 @@ import {createEngine} from '../server/engine.mjs'
 import {Store,readLines} from './fixture-store.mjs'
 import {readJson} from '../server/model.mjs'
 import {importInWorker} from '../server/source.mjs'
+import {TOWER} from './places.mjs'
 import path from 'node:path'
 import http from 'node:http'
 import {WebSocketServer} from 'ws'
@@ -14,8 +15,8 @@ const files={}
 for(const key of ['settings','profiles','sharing','source-index','restaurants'])files[key]=await store.get(key+'.json',null)
 for(const key of ['history','chat'])files[key]=await readLines(path.join(dataDir,key+'.jsonl'))
 const server=http.createServer(),wss=new WebSocketServer({noServer:true,maxPayload:16384})
-const {handleRequest,newPeer,leave,handleMessage}=await createEngine({records:files,store,clients,
-  reload:()=>importInWorker(path.join(dataDir,'source','seoul.csv'),categoryFile),
+const {handleRequest,newPeer,leave,handleMessage}=await createEngine({records:files,store,clients,center:TOWER,
+  reload:()=>importInWorker(path.join(dataDir,'source','seoul.csv'),categoryFile,{center:TOWER}),
   schedule:(callback,delay)=>setTimeout(callback,delay),restore:true})
 const dev=process.argv.includes('--dev')
 if(dev){

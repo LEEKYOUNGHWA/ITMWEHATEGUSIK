@@ -6,7 +6,7 @@ import { randomUUID, randomInt } from 'node:crypto'
 import { WebSocket } from 'ws'
 import { readJson, validateRestaurants, createSpin, EMOJIS, TAU, IpProfiles, normalizeIp, ROOM_IDS } from './model.mjs'
 
-import { distanceKm as distanceFrom, validRadius } from '../shared/places.mjs'
+import { distanceKm as distanceFrom, eligible as eligibleFrom, validRadius } from '../shared/places.mjs'
 import { roomsForPlace, placeRooms, roomNames, roomInfo } from '../shared/rooms.mjs'
 import { validateSharing } from '../shared/sharing.mjs'
 import { pageRecords } from '../shared/timeline.mjs'
@@ -20,8 +20,9 @@ const readData=(name,fallback)=>cloud.records[name]??fallback
 const lines=name=>readData(name,[])
 let restaurants=validateRestaurants(readData('restaurants',[]))
 const workspace=cloud?.workspace
-const distanceKm=p=>distanceFrom(p,workspace?.location)
-const eligible=(p,radius,includeHidden=false)=>!p.sourceMissing&&(includeHidden||!p.excluded)&&distanceKm(p)!==null&&distanceKm(p)<=radius
+const center=workspace?.location||cloud.center
+const distanceKm=p=>distanceFrom(p,center)
+const eligible=(p,radius,includeHidden)=>eligibleFrom(p,center,radius,includeHidden)
 let sourceIndex = workspace ? await cloud.nearby(workspace.location) : await readData('source-index', { metadata: null, places: [] })
 let sourceBusy = false
 let sourceLookup = new Map(sourceIndex.places.map(p => [p.sourceId, p]))
