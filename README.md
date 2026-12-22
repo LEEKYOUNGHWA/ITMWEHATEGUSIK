@@ -28,6 +28,8 @@ npm run dev
 
 업종 분류는 config/source-categories.json, 기본 좌표는 shared/places.mjs에서 관리합니다.
 
+사용 기술, 무료 한도, ERD는 [설계 문서](DESIGN.md)에 있습니다.
+
 ## 개발과 검증
 
 `dev`에서 작업하고 `npm test`, `npm run build`, `git diff --check`를 실행합니다. PowerShell에서 클라우드용 화면을 빌드하려면 먼저 `$env:VITE_WHEEL_CLOUD='1'`을 설정합니다.

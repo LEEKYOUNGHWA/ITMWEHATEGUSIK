@@ -1,6 +1,7 @@
 <script setup>
-import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
 
+const props = defineProps({ people: { type: Array, default: () => [] }, selfId: String })
 const canvas = ref(null)
 let context, frame = 0, previous = 0, lastDrop = 0, lastPoint = null, motion
 let width = 0, height = 0
@@ -42,6 +43,19 @@ function burst(event) {
   emit(event.clientX, event.clientY, motion.matches ? 6 : 30, true)
   if (!motion.matches) rings.push({ x: event.clientX, y: event.clientY, age: 0 })
 }
+// Drop a few notes at other people's shared cursors. This adds no network traffic.
+const others = new Map()
+watch(() => props.people.filter(p => p.id !== props.selfId).map(p => [p.id, p.cursor]), rows => {
+  const seen = new Map(others)
+  others.clear()
+  for (const [id, cursor] of rows) {
+    if (!cursor) continue
+    others.set(id, cursor)
+    const last = seen.get(id)
+    if (!last || !context || motion.matches || document.hidden) continue
+    if (Math.hypot((cursor.x - last.x) * width, (cursor.y - last.y) * height) >= 9) emit(cursor.x * width, cursor.y * height, 2)
+  }
+})
 function draw(now) {
   const dt = Math.min((now - previous) / 1000, .04); previous = now
   context.clearRect(0, 0, width, height)

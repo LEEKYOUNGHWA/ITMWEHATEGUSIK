@@ -1,3 +1,5 @@
+import {cursorInterval} from '../shared/presence.mjs'
+
 export function cursorRelay(sockets, rpc) {
   const local=new Map(), remote=new Map()
   let nodes=[], peers=0, busy=false, next=0, credit=0, day=-1, remoteLimit=false, localLimit=false
@@ -31,7 +33,7 @@ export function cursorRelay(sockets, rpc) {
         }
       }
       if(remote.size && now>=next && nodes.length && !remoteLimit) {
-        next=now+Math.max(1000,peers*80)
+        next=now+Math.max(2000,peers*160)
         const points=[...remote];remote.clear()
         if(await rpc({lease:false,nodes,points})==='limit') remoteLimit=true
       }
@@ -40,6 +42,6 @@ export function cursorRelay(sockets, rpc) {
   return {cursor,flush,
     receive(points){if(!localLimit) for(const [id,xy] of points) put(local,id,xy)},
     update(count,targets){peers=count;nodes=targets;if(!nodes.length)remote.clear()},
-    interval(){return Math.min(1000,Math.max(100,peers*20))}
+    interval(){return cursorInterval(peers)}
   }
 }

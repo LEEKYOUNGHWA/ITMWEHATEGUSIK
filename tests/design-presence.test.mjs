@@ -8,9 +8,10 @@ test('design is reserved and all table of contents anchors exist',()=>{
   assert.equal(validSlug('design'),false)
   const html=renderDesign()
   const anchors=Array.from(html.matchAll(/href="#(s[0-9]+)"/g))
-  assert.equal(anchors.length,6)
+  assert.equal(anchors.length,7)
   for(const [,id] of anchors)assert.ok(html.includes('id="'+id+'"'))
   assert.ok(html.includes('/api/workspaces'))
+  assert.ok(html.includes('src="/erd.svg"'))
 })
 test('development endpoint is pinned to an independent project',()=>{
   assert.equal(devUrl,'https://yjbukoljhaxigahsphbv.supabase.co')

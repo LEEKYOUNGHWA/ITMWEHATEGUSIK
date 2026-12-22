@@ -1,7 +1,7 @@
 ﻿import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRenderer, defineComponent, ref } from 'vue'
-import { normalizedCursor } from '../shared/presence.mjs'
+import { cursorInterval, normalizedCursor } from '../shared/presence.mjs'
 import { usePresenceCursor } from '../src/composables/usePresenceCursor.js'
 
 test('cursor coordinates include the header and the entire viewport', () => {
@@ -48,6 +48,38 @@ test('document cursor tracking covers dropdowns, settings and teleported dialogs
   } finally {
     app.unmount()
     Date.now = actualNow
+    for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value }
+  }
+})
+
+test('cloud cursors send at most once per interval and always include the resting position', async t => {
+  assert.deepEqual([2, 10, 100].map(cursorInterval), [250, 500, 1000])
+  const saved = Object.fromEntries(['document', 'window', 'innerWidth', 'innerHeight'].map(key => [key, globalThis[key]]))
+  const listeners = new Map(), sent = []
+  const target = { addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener() {} }
+  globalThis.document = { ...target, hidden: false }
+  globalThis.window = target
+  globalThis.innerWidth = globalThis.innerHeight = 1000
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 10000 })
+  const state = { people: [{ id: 'self' }, { id: 'other' }] }
+  const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {}, parentNode: () => null, nextSibling: () => null })
+  const app = renderer.createApp(defineComponent({
+    setup() { usePresenceCursor({ cloud: true, connected: ref(true), state, selfId: ref('self'), send: (type, data) => sent.push(data), sync() {} }); return () => null }
+  }))
+  try {
+    app.mount({})
+    for (let i = 1; i <= 4; i++) { listeners.get('pointermove')({ clientX: i * 100, clientY: 0 }); t.mock.timers.tick(60) }
+    assert.deepEqual(sent.map(row => row.x), [.1])
+    t.mock.timers.tick(300)
+    assert.deepEqual(sent.map(row => row.x), [.1, .4])
+    listeners.get('pointermove')({ clientX: 500, clientY: 0 })
+    t.mock.timers.tick(60)
+    listeners.get('pointermove')({ clientX: 600, clientY: 0 })
+    listeners.get('blur')()
+    t.mock.timers.tick(1000)
+    assert.equal(sent.at(-1).visible, false)
+  } finally {
+    app.unmount()
     for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value }
   }
 })

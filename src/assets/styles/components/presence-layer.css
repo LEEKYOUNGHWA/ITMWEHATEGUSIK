@@ -10,3 +10,7 @@
 .presence-cursor-overlay :deep(*) {
   pointer-events: none;
 }
+/* Glide between the less frequent updates of other people's cursors. */
+.remote-cursor.other {
+  transition-duration: .3s;
+}
